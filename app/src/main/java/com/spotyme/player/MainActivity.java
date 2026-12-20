@@ -29,7 +29,8 @@ public class MainActivity extends Activity {
         @Override public void onReceive(Context context, Intent intent) {
             String command = intent.getStringExtra("command");
             if (webView != null && command != null) {
-                webView.evaluateJavascript("window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "')", null);
+                long seekPosition = intent.getLongExtra("position", 0);
+                webView.evaluateJavascript("window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "'," + seekPosition + ")", null);
             }
         }
     };
