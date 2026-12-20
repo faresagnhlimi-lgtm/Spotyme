@@ -123,7 +123,7 @@ function render(){let c=$('content');if(view==='lists'){c.innerHTML='<div class=
 let list=visible();if(!list.length){c.innerHTML='<div class="empty">No songs here yet. Add music to your library.</div>';return}
 c.innerHTML=list.map((t,i)=>'<div class="track '+(tracks.indexOf(t)===current?'playing':'')+'" data-id="'+safe(t.id)+'"><div class="num">'+(i+1)+'</div><div><strong>'+safe(t.name)+'</strong><small>'+safe(t.artist)+' · '+fmt(t.duration)+(lyrics[t.id]?' · ♪ LRC':'')+'</small></div><button class="heart '+(liked.has(t.id)?'liked':'')+'" data-like="'+safe(t.id)+'" aria-label="Toggle favorite" aria-pressed="'+liked.has(t.id)+'"><span aria-hidden="true"></span></button></div>').join('');
 c.querySelectorAll('.track').forEach(el=>el.onclick=ev=>{if(ev.target.closest('[data-like]'))return;play(tracks.findIndex(t=>t.id===el.dataset.id))});
-c.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let id=b.dataset.like;liked.has(id)?liked.delete(id):liked.add(id);persist();render()})}
+c.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let id=b.dataset.like;liked.has(id)?liked.delete(id):liked.add(id);persist();render();if(tracks[current]?.id===id)nativeUpdate(true)})}
 function renderTabs(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view))}
 function createList(){let n=prompt('Playlist name');if(n){playlists[n]=playlists[n]||[];persist();view='lists';renderTabs();render()}}
 $('newList').onclick=createList;
