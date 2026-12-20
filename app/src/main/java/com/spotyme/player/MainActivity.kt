@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var tracks by mutableStateOf<List<Track>>(emptyList())
+    private var onlineTracks by mutableStateOf<List<Track>>(emptyList())
+    private var onlineLoading by mutableStateOf(false)
     private var selected by mutableStateOf<Track?>(null)
     private var isPlaying by mutableStateOf(false)
     private var lyricsText by mutableStateOf("")
@@ -66,7 +68,7 @@ class MainActivity : ComponentActivity() {
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val id = mediaItem?.mediaId?.toLongOrNull()
-            selected = tracks.firstOrNull { it.id == id } ?: selected
+            selected = (tracks + onlineTracks).firstOrNull { it.id == id } ?: selected
             savePlaybackState()
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -93,7 +95,9 @@ class MainActivity : ComponentActivity() {
                     onRefresh = { loadTracks() },
                     onFloatingToggle = ::toggleFloatingPlayer,
                     lyrics = lyricsText, lyricsLoading = lyricsLoading,
-                    onLyrics = ::loadLyrics
+                    onLyrics = ::loadLyrics,
+                    onlineTracks = onlineTracks, onlineLoading = onlineLoading,
+                    onSearchOnline = ::searchOnline, onPlayOnline = ::playOnlineTrack
                 )
             }
         }
@@ -117,6 +121,28 @@ class MainActivity : ComponentActivity() {
                 restorePlaybackIfReady()
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun searchOnline(query: String) {
+        onlineLoading = true
+        lifecycleScope.launch {
+            val results = withContext(Dispatchers.IO) {
+                runCatching { OnlineMusicRepository.search(query) }.getOrDefault(emptyList())
+            }
+            onlineTracks = results
+            onlineLoading = false
+        }
+    }
+
+    private fun playOnlineTrack(track: Track) {
+        val player = controller ?: return
+        val index = onlineTracks.indexOfFirst { it.id == track.id }
+        if (index < 0) return
+        selected = track
+        player.setMediaItems(mediaItems(onlineTracks), index, 0L)
+        player.prepare()
+        player.play()
+        savePlaybackState()
     }
 
     private fun loadLyrics(track: Track) {
@@ -166,7 +192,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun mediaItems(): List<MediaItem> = tracks.map { track ->
+    private fun mediaItems(source: List<Track> = tracks): List<MediaItem> = source.map { track ->
         MediaItem.Builder()
             .setMediaId(track.id.toString())
             .setUri(track.uri)
@@ -225,10 +251,12 @@ private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
-    lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit
+    lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit,
+    onlineTracks: List<Track>, onlineLoading: Boolean, onSearchOnline: (String) -> Unit, onPlayOnline: (Track) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var libraryView by remember { mutableStateOf("All") }
+    var onlineMode by remember { mutableStateOf(false) }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics)
     }) { padding ->
@@ -254,6 +282,17 @@ private fun SpotymeHome(
                     focusedBorderColor = Neon, unfocusedBorderColor = Color(0xFF344238),
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White
                 ))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !onlineMode, onClick = { onlineMode = false }, label = { Text("On device") })
+                Spacer(Modifier.width(8.dp))
+                FilterChip(selected = onlineMode, onClick = { onlineMode = true }, label = { Text("Online") })
+                if (onlineMode) {
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { onSearchOnline(query) }, enabled = query.isNotBlank() && !onlineLoading) {
+                        Text(if (onlineLoading) "Searching…" else "Search")
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("All", "Recent", "Artists", "Albums", "Folders")) { view ->
@@ -275,24 +314,36 @@ private fun SpotymeHome(
                 Text("${tracks.size} TRACKS", color = Muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(10.dp))
-            val matching = tracks.filter {
-                it.title.contains(query, true) || it.artist.contains(query, true) ||
-                    it.album.contains(query, true) || it.folder.contains(query, true)
-            }
-            val filtered = when (libraryView) {
-                "Recent" -> matching.sortedByDescending { it.dateAdded }
-                "Artists" -> matching.sortedBy { it.artist.lowercase() }
-                "Albums" -> matching.sortedBy { it.album.lowercase() }
-                "Folders" -> matching.sortedBy { it.folder.lowercase() }
-                else -> matching
-            }
-            if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (tracks.isEmpty()) "Your music will appear here after permission is granted." else "No matching tracks", color = Muted)
+            if (onlineMode) {
+                if (onlineTracks.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (onlineLoading) "Searching online previews…" else "Search for a song to find playable previews.", color = Muted)
+                    }
+                } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(onlineTracks, key = { it.id }) { track ->
+                        TrackRow(track, selected?.id == track.id, onClick = { onPlayOnline(track) })
+                    }
                 }
-            } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(filtered, key = { it.id }) { track ->
-                    TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+            } else {
+                val matching = tracks.filter {
+                    it.title.contains(query, true) || it.artist.contains(query, true) ||
+                        it.album.contains(query, true) || it.folder.contains(query, true)
+                }
+                val filtered = when (libraryView) {
+                    "Recent" -> matching.sortedByDescending { it.dateAdded }
+                    "Artists" -> matching.sortedBy { it.artist.lowercase() }
+                    "Albums" -> matching.sortedBy { it.album.lowercase() }
+                    "Folders" -> matching.sortedBy { it.folder.lowercase() }
+                    else -> matching
+                }
+                if (filtered.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (tracks.isEmpty()) "Your music will appear here after permission is granted." else "No matching tracks", color = Muted)
+                    }
+                } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(filtered, key = { it.id }) { track ->
+                        TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+                    }
                 }
             }
         }
