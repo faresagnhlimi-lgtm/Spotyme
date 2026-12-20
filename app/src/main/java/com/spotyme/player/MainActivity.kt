@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private var onlineLoading by mutableStateOf(false)
     private var selected by mutableStateOf<Track?>(null)
     private var isPlaying by mutableStateOf(false)
+    private var shuffleEnabled by mutableStateOf(false)
+    private var repeatEnabled by mutableStateOf(false)
     private var lyricsText by mutableStateOf("")
     private var lyricsLoading by mutableStateOf(false)
     private var controller: MediaController? = null
@@ -84,6 +86,8 @@ class MainActivity : ComponentActivity() {
         override fun onPlaybackStateChanged(playbackState: Int) {
             savePlaybackState()
         }
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffleEnabled = shuffleModeEnabled }
+        override fun onRepeatModeChanged(repeatMode: Int) { repeatEnabled = repeatMode == Player.REPEAT_MODE_ONE }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,6 +102,9 @@ class MainActivity : ComponentActivity() {
             )) {
                 SpotymeHome(
                     tracks = tracks, selected = selected, playing = isPlaying,
+                    shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
+                    onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
+                    onToggleRepeat = { controller?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE } },
                     onPlay = ::playTrack,
                     onToggle = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
                     onPrevious = { controller?.seekToPreviousMediaItem() },
@@ -259,6 +266,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
+    shuffleEnabled: Boolean, repeatEnabled: Boolean, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
     lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit,
@@ -281,7 +289,8 @@ private fun SpotymeHome(
     }) { padding ->
         if (showSongScreen && selected != null) {
             NowPlayingScreen(
-                track = selected, playing = playing,
+                track = selected, playing = playing, shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
+                onToggleShuffle = onToggleShuffle, onToggleRepeat = onToggleRepeat,
                 onBack = { showSongScreen = false }, onToggle = onToggle,
                 onPrevious = onPrevious, onNext = onNext,
                 onLyrics = { onLyrics(selected) }, lyrics = lyrics, lyricsLoading = lyricsLoading
@@ -438,7 +447,8 @@ private fun MiniPlayer(
 
 @Composable
 private fun NowPlayingScreen(
-    track: Track, playing: Boolean, onBack: () -> Unit,
+    track: Track, playing: Boolean, shuffleEnabled: Boolean, repeatEnabled: Boolean,
+    onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onBack: () -> Unit,
     onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onLyrics: () -> Unit, lyrics: String, lyricsLoading: Boolean
 ) {
@@ -486,7 +496,17 @@ private fun NowPlayingScreen(
             Text(" ", color = Muted, fontSize = 10.sp)
             Text("SPOTYME PLAYER", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
         }
-        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onToggleShuffle) {
+                Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Neon else Muted)
+                Spacer(Modifier.width(5.dp)); Text("Shuffle", color = if (shuffleEnabled) Neon else Muted, fontSize = 12.sp)
+            }
+            TextButton(onClick = onToggleRepeat) {
+                Icon(Icons.Default.RepeatOne, null, tint = if (repeatEnabled) Neon else Muted)
+                Spacer(Modifier.width(5.dp)); Text("Repeat one", color = if (repeatEnabled) Neon else Muted, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPrevious, modifier = Modifier.size(54.dp)) {
                 Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
