@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -182,6 +183,7 @@ private fun SpotymeHome(
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var libraryView by remember { mutableStateOf("All") }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext)
     }) { padding ->
@@ -206,6 +208,20 @@ private fun SpotymeHome(
                     focusedBorderColor = Neon, unfocusedBorderColor = Color(0xFF344238),
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White
                 ))
+            Spacer(Modifier.height(16.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("All", "Recent", "Artists", "Albums", "Folders")) { view ->
+                    FilterChip(
+                        selected = libraryView == view,
+                        onClick = { libraryView = view },
+                        label = { Text(view) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF1B3423),
+                            selectedLabelColor = Neon
+                        )
+                    )
+                }
+            }
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your library", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -213,7 +229,17 @@ private fun SpotymeHome(
                 Text("${tracks.size} TRACKS", color = Muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(10.dp))
-            val filtered = tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
+            val matching = tracks.filter {
+                it.title.contains(query, true) || it.artist.contains(query, true) ||
+                    it.album.contains(query, true) || it.folder.contains(query, true)
+            }
+            val filtered = when (libraryView) {
+                "Recent" -> matching.sortedByDescending { it.dateAdded }
+                "Artists" -> matching.sortedBy { it.artist.lowercase() }
+                "Albums" -> matching.sortedBy { it.album.lowercase() }
+                "Folders" -> matching.sortedBy { it.folder.lowercase() }
+                else -> matching
+            }
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(if (tracks.isEmpty()) "Your music will appear here after permission is granted." else "No matching tracks", color = Muted)
