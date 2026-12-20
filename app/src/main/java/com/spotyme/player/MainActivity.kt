@@ -359,7 +359,7 @@ private fun SpotymeHome(
                 onPrevious = onPrevious, onNext = onNext,
                 onLyrics = { onLyrics(selected) }, lyrics = lyrics, lyricsLoading = lyricsLoading
             )
-        } else Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        } else Column(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF102719), Ink, Ink))).padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("spoty", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Text("me", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -419,7 +419,7 @@ private fun SpotymeHome(
             if (onlineMode) {
                 if (onlineTracks.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(if (onlineLoading) "Searching online previews…" else "Search for a song to find playable previews.", color = Muted)
+                        Text(if (onlineLoading) { if (arabic) "جارٍ البحث عن معاينات…" else "Searching online previews…" } else { if (arabic) "ابحث عن أغنية لتشغيل معاينة." else "Search for a song to find playable previews." }, color = Muted)
                     }
                 } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(onlineTracks, key = { it.id }) { track ->
