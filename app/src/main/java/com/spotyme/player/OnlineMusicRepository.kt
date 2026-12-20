@@ -34,7 +34,8 @@ object OnlineMusicRepository {
                         duration = item.optLong("trackTimeMillis"),
                         uri = Uri.parse(preview),
                         folder = "Online preview",
-                        dateAdded = System.currentTimeMillis() / 1000L
+                        dateAdded = System.currentTimeMillis() / 1000L,
+                        albumArtUri = item.optString("artworkUrl100").takeIf { it.isNotBlank() }?.let(Uri::parse)
                     ))
                 }
             }
