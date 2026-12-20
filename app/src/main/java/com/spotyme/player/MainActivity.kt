@@ -47,6 +47,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -85,6 +87,8 @@ class MainActivity : ComponentActivity() {
     private var onlineLoading by mutableStateOf(false)
     private var selected by mutableStateOf<Track?>(null)
     private var isPlaying by mutableStateOf(false)
+    private var playbackPositionMs by mutableStateOf(0L)
+    private var playbackDurationMs by mutableStateOf(0L)
     private var shuffleEnabled by mutableStateOf(false)
     private var repeatEnabled by mutableStateOf(false)
     private var lyricsText by mutableStateOf("")
@@ -128,6 +132,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpotymeHome(
                     tracks = tracks, selected = selected, playing = isPlaying,
+                    positionMs = playbackPositionMs, durationMs = playbackDurationMs,
                     favorites = favorites, language = language,
                     welcomeCompleted = welcomeCompleted,
                     onWelcomeCompleted = {
@@ -173,6 +178,16 @@ class MainActivity : ComponentActivity() {
                 restorePlaybackIfReady()
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(this))
+
+        lifecycleScope.launch {
+            while (isActive) {
+                controller?.let { player ->
+                    playbackPositionMs = player.currentPosition.coerceAtLeast(0L)
+                    playbackDurationMs = player.duration.takeIf { it > 0L } ?: 0L
+                }
+                delay(500)
+            }
+        }
     }
 
     private fun toggleFavorite(track: Track) {
@@ -346,6 +361,7 @@ private fun WelcomeScreen(language: String, onLanguage: (String) -> Unit, onCont
 @Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
+    positionMs: Long, durationMs: Long,
     favorites: Set<Long>, language: String, welcomeCompleted: Boolean, onWelcomeCompleted: () -> Unit,
     onFavorite: (Track) -> Unit, onLanguage: (String) -> Unit,
     shuffleEnabled: Boolean, repeatEnabled: Boolean, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit,
@@ -374,7 +390,8 @@ private fun SpotymeHome(
     }) { padding ->
         if (showSongScreen && selected != null) {
             NowPlayingScreen(
-                track = selected, playing = playing, shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
+                track = selected, playing = playing, positionMs = positionMs, durationMs = durationMs,
+                shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
                 favorite = selected.id in favorites, onToggleFavorite = { onFavorite(selected) }, language = language,
                 onToggleShuffle = onToggleShuffle, onToggleRepeat = onToggleRepeat,
                 onBack = { showSongScreen = false }, onToggle = onToggle,
@@ -556,7 +573,8 @@ private fun MiniPlayer(
 
 @Composable
 private fun NowPlayingScreen(
-    track: Track, playing: Boolean, shuffleEnabled: Boolean, repeatEnabled: Boolean,
+    track: Track, playing: Boolean, positionMs: Long, durationMs: Long,
+    shuffleEnabled: Boolean, repeatEnabled: Boolean,
     favorite: Boolean, onToggleFavorite: () -> Unit, language: String,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onBack: () -> Unit,
     onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
@@ -600,13 +618,13 @@ private fun NowPlayingScreen(
         }
         Spacer(Modifier.height(28.dp))
         LinearProgressIndicator(
-            progress = { 0f },
+            progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
             modifier = Modifier.fillMaxWidth().height(4.dp),
             color = Neon, trackColor = Color(0xFF29372D)
         )
         Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(" ", color = Muted, fontSize = 10.sp)
-            Text("SPOTYME PLAYER", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            Text(formatPlaybackTime(positionMs), color = Muted, fontSize = 10.sp)
+            Text(formatPlaybackTime(durationMs), color = Muted, fontSize = 10.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onToggleShuffle) {
@@ -648,4 +666,9 @@ private fun NowPlayingScreen(
         }
         Spacer(Modifier.weight(0.5f))
     }
+}
+
+private fun formatPlaybackTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
 }
