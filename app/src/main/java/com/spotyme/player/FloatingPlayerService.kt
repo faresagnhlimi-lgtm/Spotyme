@@ -24,6 +24,7 @@ class FloatingPlayerService : Service() {
     private var windowManager: WindowManager? = null
     private var panel: LinearLayout? = null
     private var title: TextView? = null
+    private var playButton: Button? = null
     private var controller: MediaController? = null
     private var future: ListenableFuture<MediaController>? = null
     private val listener = object : Player.Listener {
@@ -66,7 +67,7 @@ class FloatingPlayerService : Service() {
         }
         panel?.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
         addButton("‹") { controller?.seekToPreviousMediaItem() }
-        addButton("▶") { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+        addButton("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
         addButton("›") { controller?.seekToNextMediaItem() }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else WindowManager.LayoutParams.TYPE_PHONE
@@ -82,7 +83,7 @@ class FloatingPlayerService : Service() {
         runCatching { windowManager?.addView(panel, params) }.onFailure { stopSelf() }
     }
 
-    private fun addButton(label: String, action: () -> Unit) {
+    private fun addButton(label: String, isPlay: Boolean = false, action: () -> Unit) {
         val density = resources.displayMetrics.density
         val button = Button(this).apply {
             text = label
@@ -95,6 +96,7 @@ class FloatingPlayerService : Service() {
             minimumWidth = 0
             setPadding(0, 0, 0, 0)
         }
+        if (isPlay) playButton = button
         panel?.addView(button, LinearLayout.LayoutParams((42 * density).toInt(), (44 * density).toInt()))
     }
 
@@ -116,6 +118,7 @@ class FloatingPlayerService : Service() {
         val name = current?.mediaMetadata?.title?.toString() ?: "Spotyme"
         val state = if (controller?.isPlaying == true) "Ⅱ" else "▶"
         title?.text = "$name   $state"
+        playButton?.text = state
     }
 
     override fun onDestroy() {
@@ -125,6 +128,7 @@ class FloatingPlayerService : Service() {
         controller = null
         runCatching { panel?.let { windowManager?.removeView(it) } }
         panel = null
+        playButton = null
         super.onDestroy()
     }
 
