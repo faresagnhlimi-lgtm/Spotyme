@@ -63,7 +63,9 @@ public class MainActivity extends Activity {
                     String queued = pendingMediaCommands.removeFirst();
                     int split = queued.indexOf(':');
                     String command = split < 0 ? queued : queued.substring(0, split);
-                    long position = split < 0 ? 0 : Long.parseLong(queued.substring(split + 1));
+                    long position = 0;
+                    try { position = split < 0 ? 0 : Long.parseLong(queued.substring(split + 1)); }
+                    catch (NumberFormatException ignored) {}
                     dispatchMediaCommand(command, position);
                 }
             }
@@ -75,10 +77,15 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "text/plain", "application/octet-stream"});
+                intent.setType("audio/*");
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                startActivityForResult(intent, PICK_AUDIO);
+                try {
+                    startActivityForResult(intent, PICK_AUDIO);
+                } catch (android.content.ActivityNotFoundException error) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "No file picker is available on this device", Toast.LENGTH_LONG).show();
+                }
                 return true;
             }
         });
@@ -162,8 +169,9 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
         try { unregisterReceiver(mediaReceiver); } catch (Exception ignored) {}
-        if (webView != null) webView.destroy();
+        if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; }
         super.onDestroy();
     }
 }
