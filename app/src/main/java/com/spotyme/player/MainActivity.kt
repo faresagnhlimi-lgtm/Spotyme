@@ -2,6 +2,9 @@ package com.spotyme.player
 
 import android.Manifest
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -85,7 +88,8 @@ class MainActivity : ComponentActivity() {
                     onToggle = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
                     onPrevious = { controller?.seekToPreviousMediaItem() },
                     onNext = { controller?.seekToNextMediaItem() },
-                    onRefresh = { loadTracks() }
+                    onRefresh = { loadTracks() },
+                    onFloatingToggle = ::toggleFloatingPlayer
                 )
             }
         }
@@ -109,6 +113,30 @@ class MainActivity : ComponentActivity() {
                 restorePlaybackIfReady()
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun toggleFloatingPlayer() {
+        val prefs = getSharedPreferences("spotyme_playback", MODE_PRIVATE)
+        val enabled = prefs.getBoolean("floating_enabled", false)
+        if (enabled) {
+            prefs.edit().putBoolean("floating_enabled", false).apply()
+            stopService(Intent(this, FloatingPlayerService::class.java))
+        } else {
+            prefs.edit().putBoolean("floating_enabled", true).apply()
+            if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+                startService(Intent(this, FloatingPlayerService::class.java))
+            } else {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val enabled = getSharedPreferences("spotyme_playback", MODE_PRIVATE).getBoolean("floating_enabled", false)
+        if (enabled && (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) {
+            startService(Intent(this, FloatingPlayerService::class.java))
+        }
     }
 
     private fun loadTracks() {
@@ -180,7 +208,7 @@ class MainActivity : ComponentActivity() {
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
-    onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var libraryView by remember { mutableStateOf("All") }
@@ -192,6 +220,7 @@ private fun SpotymeHome(
                 Text("spoty", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Text("me", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = onFloatingToggle) { Icon(Icons.Default.Widgets, "Floating player", tint = Neon) }
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh library", tint = Neon) }
             }
             Text("YOUR MUSIC, YOUR FLOW", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
