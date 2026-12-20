@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
     private var tracks by mutableStateOf<List<Track>>(emptyList())
     private var favorites by mutableStateOf<Set<Long>>(emptySet())
     private var language by mutableStateOf("ar")
+    private var welcomeCompleted by mutableStateOf(false)
     private var onlineTracks by mutableStateOf<List<Track>>(emptyList())
     private var onlineLoading by mutableStateOf(false)
     private var selected by mutableStateOf<Track?>(null)
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
         val savedPrefs = getSharedPreferences("spotyme_playback", MODE_PRIVATE)
         favorites = savedPrefs.getStringSet("favorite_ids", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
         language = savedPrefs.getString("language", "ar") ?: "ar"
+        welcomeCompleted = savedPrefs.getBoolean("welcome_completed", false)
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -126,7 +128,13 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 SpotymeHome(
                     tracks = tracks, selected = selected, playing = isPlaying,
-                    favorites = favorites, language = language, onFavorite = ::toggleFavorite,
+                    favorites = favorites, language = language,
+                    welcomeCompleted = welcomeCompleted,
+                    onWelcomeCompleted = {
+                        welcomeCompleted = true
+                        savedPrefs.edit().putBoolean("welcome_completed", true).apply()
+                    },
+                    onFavorite = ::toggleFavorite,
                     onLanguage = { language = it; savedPrefs.edit().putString("language", it).apply() },
                     shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
                     onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
@@ -338,7 +346,8 @@ private fun WelcomeScreen(language: String, onLanguage: (String) -> Unit, onCont
 @Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
-    favorites: Set<Long>, language: String, onFavorite: (Track) -> Unit, onLanguage: (String) -> Unit,
+    favorites: Set<Long>, language: String, welcomeCompleted: Boolean, onWelcomeCompleted: () -> Unit,
+    onFavorite: (Track) -> Unit, onLanguage: (String) -> Unit,
     shuffleEnabled: Boolean, repeatEnabled: Boolean, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
@@ -349,9 +358,9 @@ private fun SpotymeHome(
     var libraryView by remember { mutableStateOf("All") }
     var onlineMode by remember { mutableStateOf(false) }
     var showSongScreen by remember { mutableStateOf(false) }
-    var showWelcome by remember { mutableStateOf(true) }
+    var showWelcome by remember { mutableStateOf(!welcomeCompleted) }
     val arabic = language == "ar"
-    if (showWelcome) { WelcomeScreen(language, onLanguage) { showWelcome = false }; return }
+    if (showWelcome) { WelcomeScreen(language, onLanguage) { onWelcomeCompleted(); showWelcome = false }; return }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null && !showSongScreen) {
             Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f))) {
