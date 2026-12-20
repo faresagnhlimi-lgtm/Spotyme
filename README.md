@@ -1,17 +1,13 @@
-# spotyme — Android project
+# spotyme — Android music player
 
-A lightweight Android WebView music player based on the supplied spotyme UI.
+Features:
+- Local audio library in the WebView interface.
+- Android media notification and lock-screen transport controls.
+- Optional floating mini-player (requires Android "Display over other apps" permission).
+- Synchronized lyrics from timestamped .lrc files.
+- Custom spotyme launcher icon.
 
 ## Build
-This project includes a GitHub Actions workflow at `.github/workflows/build-apk.yml`.
-After the project is pushed to a GitHub repository, the workflow builds `app-debug.apk`
-and uploads it as an Actions artifact. It can also be started manually from the Actions tab.
+Pushes to main build a debug APK with GitHub Actions. Open the Actions tab, select the latest successful "Build spotyme APK" run, then download the `spotyme-debug-apk` artifact.
 
-Local build requirements:
-- JDK 17
-- Android SDK Platform 35
-- Gradle 8.9
-
-Command: `gradle assembleDebug`
-
-The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
+Requirements: JDK 17, Android SDK Platform 35, Gradle 8.9.
