@@ -8,10 +8,14 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.PixelFormat;
+import android.graphics.Color;
+
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -35,6 +39,7 @@ public class SpotymeMediaService extends Service {
     private MediaSessionCompat session;
     private WindowManager windowManager;
     private View overlay;
+    private TextView overlayTitle, overlayArtist, overlayPlay;
     private String title = "spotyme", artist = "Your music";
     private boolean playing = false;
     private long duration = 0, position = 0;
@@ -141,23 +146,69 @@ public class SpotymeMediaService extends Service {
 
     private void showOverlay() {
         if (overlay != null || windowManager == null) return;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.HORIZONTAL);
-        box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(14, 8, 14, 8);
-        box.setBackgroundColor(0xEE121821);
-        TextView label = new TextView(this);
-        label.setText("♫  " + (title == null ? "spotyme" : title));
-        label.setTextColor(0xFFFFFFFF);
-        label.setMaxWidth(230);
-        box.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-        addButton(box, "‹", "prev");
-        addButton(box, playing ? "Ⅱ" : "▶", playing ? "pause" : "play");
-        addButton(box, "›", "next");
-        Button close = new Button(this);
-        close.setText("×");
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setPadding(dp(14), dp(11), dp(12), dp(11));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(13, 24, 16));
+        bg.setCornerRadius(dp(22));
+        bg.setStroke(dp(1), Color.rgb(48, 91, 58));
+        shell.setBackground(bg);
+        shell.setElevation(dp(12));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = new TextView(this);
+        mark.setText("♫");
+        mark.setTextColor(Color.rgb(30, 215, 96));
+        mark.setTextSize(25);
+        mark.setGravity(Gravity.CENTER);
+        GradientDrawable cover = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(44, 244, 112), Color.rgb(12, 76, 37)});
+        cover.setCornerRadius(dp(13));
+        mark.setBackground(cover);
+        row.addView(mark, new LinearLayout.LayoutParams(dp(43), dp(43)));
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(11), 0, dp(7), 0);
+        overlayTitle = new TextView(this);
+        overlayTitle.setText(title == null ? "spotyme" : title);
+        overlayTitle.setTextColor(Color.WHITE);
+        overlayTitle.setTextSize(13);
+        overlayTitle.setSingleLine(true);
+        overlayTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        overlayArtist = new TextView(this);
+        overlayArtist.setText(artist == null ? "Your music" : artist);
+        overlayArtist.setTextColor(Color.rgb(155, 177, 160));
+        overlayArtist.setTextSize(11);
+        overlayArtist.setSingleLine(true);
+        overlayArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(overlayTitle);
+        labels.addView(overlayArtist);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        shell.addView(row);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setPadding(0, dp(9), 0, 0);
+        addOverlayButton(controls, "⏮", "prev", false);
+        overlayPlay = makeOverlayButton(playing ? "Ⅱ" : "▶", true);
+        overlayPlay.setOnClickListener(v -> sendCommand(playing ? "pause" : "play"));
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(43), dp(39));
+        playParams.setMargins(dp(12), 0, dp(12), 0);
+        controls.addView(overlayPlay, playParams);
+        addOverlayButton(controls, "⏭", "next", false);
+        TextView close = makeOverlayButton("×", false);
+        close.setTextColor(Color.rgb(160, 181, 165));
         close.setOnClickListener(v -> removeOverlay());
-        box.addView(close);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(35), dp(35));
+        closeParams.setMargins(dp(12), 0, 0, 0);
+        controls.addView(close, closeParams);
+        shell.addView(controls);
+
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY :
                 WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -165,27 +216,43 @@ public class SpotymeMediaService extends Service {
                 type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        params.y = 90;
-        overlay = box;
+        params.y = dp(90);
+        overlay = shell;
         try { windowManager.addView(overlay, params); } catch (Exception e) { overlay = null; }
     }
 
-    private void addButton(LinearLayout parent, String text, String command) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(v -> sendCommand(command));
-        parent.addView(b);
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private TextView makeOverlayButton(String text, boolean primary) {
+        TextView button = new TextView(this);
+        button.setText(text);
+        button.setTextSize(primary ? 17 : 18);
+        button.setGravity(Gravity.CENTER);
+        button.setTextColor(primary ? Color.rgb(5, 22, 10) : Color.WHITE);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(primary ? Color.rgb(30, 215, 96) : Color.rgb(29, 47, 34));
+        shape.setCornerRadius(dp(50));
+        if (!primary) shape.setStroke(dp(1), Color.rgb(49, 75, 55));
+        button.setBackground(shape);
+        return button;
+    }
+
+    private void addOverlayButton(LinearLayout parent, String symbol, String command, boolean primary) {
+        TextView button = makeOverlayButton(symbol, primary);
+        button.setOnClickListener(v -> sendCommand(command));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(35), dp(35));
+        params.setMargins(dp(5), 0, dp(5), 0);
+        parent.addView(button, params);
     }
 
     private void updateOverlayText() {
-        if (overlay instanceof LinearLayout) {
-            LinearLayout row = (LinearLayout) overlay;
-            if (row.getChildAt(0) instanceof TextView) {
-                ((TextView) row.getChildAt(0)).setText("♫  " + (title == null ? "spotyme" : title));
-            }
-            if (row.getChildAt(2) instanceof Button) {
-                ((Button) row.getChildAt(2)).setText(playing ? "Ⅱ" : "▶");
-            }
+        if (overlayTitle != null) overlayTitle.setText(title == null ? "spotyme" : title);
+        if (overlayArtist != null) overlayArtist.setText(artist == null ? "Your music" : artist);
+        if (overlayPlay != null) {
+            overlayPlay.setText(playing ? "Ⅱ" : "▶");
+            overlayPlay.setOnClickListener(v -> sendCommand(playing ? "pause" : "play"));
         }
     }
 
