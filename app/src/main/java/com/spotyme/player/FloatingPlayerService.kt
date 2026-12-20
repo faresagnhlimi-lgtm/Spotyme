@@ -65,8 +65,8 @@ class FloatingPlayerService : Service() {
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(9), dp(6), dp(6), dp(6))
-            background = rounded(Color.rgb(12, 18, 14), 22f, Color.rgb(48, 92, 61))
+            setPadding(dp(10), dp(8), dp(7), dp(8))
+            background = rounded(Color.rgb(10, 16, 12), 20f, Color.rgb(42, 112, 65))
             elevation = dp(12).toFloat()
         }
         artwork = ImageView(this).apply {
@@ -75,14 +75,14 @@ class FloatingPlayerService : Service() {
             clipToOutline = true
             setImageResource(android.R.drawable.ic_media_play)
         }
-        panel?.addView(artwork, LinearLayout.LayoutParams(dp(50), dp(50)).apply { marginEnd = dp(9) })
+        panel?.addView(artwork, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(8) })
         title = TextView(this).apply {
             text = "Spotyme  •  اختر أغنية"
             setTextColor(Color.WHITE); textSize = 12f
-            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(dp(3), 0, dp(4), 0)
         }
-        panel?.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
+        panel?.addView(title, LinearLayout.LayoutParams(0, dp(54), 1f))
         addControl("⏮") { controller?.seekToPreviousMediaItem() }
         addControl("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
         addControl("⏭") { controller?.seekToNextMediaItem() }
@@ -91,7 +91,7 @@ class FloatingPlayerService : Service() {
             stopSelf()
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        params = WindowManager.LayoutParams(dp(350), dp(70), type,
+        params = WindowManager.LayoutParams(dp(300), dp(82), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150)
@@ -105,11 +105,11 @@ class FloatingPlayerService : Service() {
             text = label; textSize = if (primary) 19f else 17f
             gravity = Gravity.CENTER
             setTextColor(if (primary) Color.BLACK else if (close) Color.rgb(255,130,130) else Color.WHITE)
-            background = rounded(if (primary) Color.rgb(30,215,96) else Color.TRANSPARENT, 18f)
+            background = rounded(if (primary) Color.rgb(30,215,96) else Color.TRANSPARENT, 14f)
             setOnClickListener { action() }
         }
-        panel?.addView(v, LinearLayout.LayoutParams(dp(if (primary) 42 else 36), dp(42)).apply {
-            marginStart = dp(2); marginEnd = dp(2)
+        panel?.addView(v, LinearLayout.LayoutParams(dp(if (primary) 40 else 32), dp(40)).apply {
+            marginStart = dp(1); marginEnd = dp(1)
         })
         if (primary) playButton = v
     }
