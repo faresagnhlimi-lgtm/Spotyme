@@ -5,12 +5,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -19,12 +21,14 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import kotlin.math.abs
 
 class FloatingPlayerService : Service() {
-    private var windowManager: WindowManager? = null
+    private var wm: WindowManager? = null
     private var panel: LinearLayout? = null
     private var title: TextView? = null
-    private var playButton: Button? = null
+    private var playButton: TextView? = null
+    private var params: WindowManager.LayoutParams? = null
     private var controller: MediaController? = null
     private var future: ListenableFuture<MediaController>? = null
     private val listener = object : Player.Listener {
@@ -36,68 +40,90 @@ class FloatingPlayerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            getSharedPreferences("spotyme_playback", MODE_PRIVATE).edit().putBoolean("floating_enabled", false).apply()
             stopSelf()
             return START_NOT_STICKY
         }
         if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
-            stopSelf()
-            return START_NOT_STICKY
+            stopSelf(); return START_NOT_STICKY
         }
         if (panel == null) showPanel()
         connectPlayer()
         return START_NOT_STICKY
     }
 
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun rounded(color: Int, radius: Float, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius.toInt()).toFloat()
+        if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+    }
+
     private fun showPanel() {
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(6), dp(6), dp(6))
-            setBackgroundColor(Color.rgb(19, 28, 22))
+            setPadding(dp(9), dp(6), dp(6), dp(6))
+            background = rounded(Color.rgb(12, 18, 14), 22f, Color.rgb(48, 92, 61))
+            elevation = dp(12).toFloat()
         }
         title = TextView(this).apply {
-            text = "Spotyme"
-            setTextColor(Color.WHITE)
-            textSize = 12f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            text = "Spotyme  •  اختر أغنية"
+            setTextColor(Color.WHITE); textSize = 12f
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(5), 0, dp(5), 0)
         }
         panel?.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
-        addButton("‹") { controller?.seekToPreviousMediaItem() }
-        addButton("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
-        addButton("›") { controller?.seekToNextMediaItem() }
-        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_PHONE
-        val params = WindowManager.LayoutParams(
-            dp(270), dp(58), type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
-            y = dp(120)
+        addControl("⏮") { controller?.seekToPreviousMediaItem() }
+        addControl("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+        addControl("⏭") { controller?.seekToNextMediaItem() }
+        addControl("×", false, true) {
+            getSharedPreferences("spotyme_playback", MODE_PRIVATE).edit().putBoolean("floating_enabled", false).apply()
+            stopSelf()
         }
-        runCatching { windowManager?.addView(panel, params) }.onFailure { stopSelf() }
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        params = WindowManager.LayoutParams(dp(318), dp(66), type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150)
+        }
+        attachDrag()
+        runCatching { wm?.addView(panel, params) }.onFailure { stopSelf() }
     }
 
-    private fun addButton(label: String, isPlay: Boolean = false, action: () -> Unit) {
-        val density = resources.displayMetrics.density
-        val button = Button(this).apply {
-            text = label
-            textSize = 17f
-            setTextColor(Color.rgb(30, 215, 96))
-            setBackgroundColor(Color.TRANSPARENT)
+    private fun addControl(label: String, primary: Boolean = false, close: Boolean = false, action: () -> Unit) {
+        val v = TextView(this).apply {
+            text = label; textSize = if (primary) 19f else 17f
+            gravity = Gravity.CENTER
+            setTextColor(if (primary) Color.BLACK else if (close) Color.rgb(255,130,130) else Color.WHITE)
+            background = rounded(if (primary) Color.rgb(30,215,96) else Color.TRANSPARENT, 18f)
             setOnClickListener { action() }
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(0, 0, 0, 0)
         }
-        if (isPlay) playButton = button
-        panel?.addView(button, LinearLayout.LayoutParams((42 * density).toInt(), (44 * density).toInt()))
+        panel?.addView(v, LinearLayout.LayoutParams(dp(if (primary) 42 else 36), dp(42)).apply {
+            marginStart = dp(2); marginEnd = dp(2)
+        })
+        if (primary) playButton = v
+    }
+
+    private fun attachDrag() {
+        var startX = 0; var startY = 0; var downX = 0f; var downY = 0f; var moved = false
+        panel?.setOnTouchListener { view, event ->
+            val lp = params ?: return@setOnTouchListener false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = lp.x; startY = lp.y; downX = event.rawX; downY = event.rawY; moved = false; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt(); val dy = (event.rawY - downY).toInt()
+                    if (abs(dx) + abs(dy) > dp(5)) moved = true
+                    lp.x = (startX - dx).coerceAtLeast(0)
+                    lp.y = (startY + dy).coerceAtLeast(0)
+                    runCatching { wm?.updateViewLayout(view, lp) }; true
+                }
+                MotionEvent.ACTION_UP -> moved
+                else -> true
+            }
+        }
     }
 
     private fun connectPlayer() {
@@ -105,34 +131,21 @@ class FloatingPlayerService : Service() {
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         future = MediaController.Builder(this, token).buildAsync()
         future?.addListener({
-            runCatching {
-                controller = future?.get()
-                controller?.addListener(listener)
-                refresh()
-            }
+            runCatching { controller = future?.get(); controller?.addListener(listener); refresh() }
         }, ContextCompat.getMainExecutor(this))
     }
 
     private fun refresh() {
-        val current = controller?.currentMediaItem
-        val name = current?.mediaMetadata?.title?.toString() ?: "Spotyme"
-        val state = if (controller?.isPlaying == true) "Ⅱ" else "▶"
-        title?.text = "$name   $state"
-        playButton?.text = state
+        title?.text = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Spotyme  •  اختر أغنية"
+        playButton?.text = if (controller?.isPlaying == true) "Ⅱ" else "▶"
     }
 
     override fun onDestroy() {
-        controller?.removeListener(listener)
-        future?.let { MediaController.releaseFuture(it) }
-        future = null
-        controller = null
-        runCatching { panel?.let { windowManager?.removeView(it) } }
-        panel = null
-        playButton = null
-        super.onDestroy()
+        controller?.removeListener(listener); future?.let { MediaController.releaseFuture(it) }
+        future = null; controller = null
+        runCatching { panel?.let { wm?.removeView(it) } }
+        panel = null; super.onDestroy()
     }
 
-    companion object {
-        const val ACTION_STOP = "com.spotyme.player.FLOATING_STOP"
-    }
+    companion object { const val ACTION_STOP = "com.spotyme.player.FLOATING_STOP" }
 }
