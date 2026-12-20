@@ -11,8 +11,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.ImageView
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -56,7 +57,19 @@ private val Muted = Color(0xFF9AA99E)
 
 @Composable
 private fun AlbumArtwork(track: Track, modifier: Modifier = Modifier, radius: Int = 12) {
-    AndroidView(modifier = modifier, factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = radius * context.resources.displayMetrics.density } } }, update = { view -> view.setImageURI(track.albumArtUri); if (view.drawable == null) view.setImageResource(android.R.drawable.ic_media_play) })
+    val shape = RoundedCornerShape(radius.dp)
+    Box(modifier.clip(shape).background(Color(0xFF1B3423)), contentAlignment = Alignment.Center) {
+        if (track.albumArtUri != null) {
+            AsyncImage(
+                model = track.albumArtUri,
+                contentDescription = track.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(shape)
+            )
+        } else {
+            Icon(Icons.Default.GraphicEq, null, tint = Neon.copy(alpha = 0.8f), modifier = Modifier.size(24.dp))
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -370,11 +383,26 @@ private fun SpotymeHome(
                     Text(if (arabic) "EN" else "ع", color = Neon, fontWeight = FontWeight.Bold)
                 }
             }
-            Text(if (arabic) "موسيقاك، على مزاجك ✦" else "YOUR MUSIC, YOUR FLOW ✦", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text(if (arabic) "عالمك الموسيقي" else "YOUR PERSONAL SOUNDTRACK", color = Muted, fontSize = 10.sp, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(24.dp))
-            Text(if (arabic) "استمع إلى" else "Listen to", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-            Text(if (arabic) "ما يلهمك." else "what moves you.", color = Neon, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(20.dp))
+            Text(if (arabic) "أهلاً بك في" else "Good music starts", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text(if (arabic) "موسيقاك." else "right here.", color = Neon, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
+            if (tracks.isNotEmpty() && !onlineMode) {
+                Text(if (arabic) "استمع من جديد" else "JUMP BACK IN", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                    items(tracks.take(10), key = { "recent:${it.id}" }) { track ->
+                        Column(Modifier.width(112.dp).clickable { onPlay(track); showSongScreen = true }) {
+                            AlbumArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f), 14)
+                            Text(track.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
+                            Text(track.artist, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             OutlinedTextField(value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(if (arabic) "ابحث في مكتبتك" else "Search your library", color = Muted) },
