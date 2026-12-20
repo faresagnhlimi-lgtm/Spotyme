@@ -284,6 +284,10 @@ public class SpotymeMediaService extends Service {
             overlayPlay.setText(playing ? "Ⅱ" : "▶");
             overlayPlay.setOnClickListener(v -> sendCommand(playing ? "pause" : "play"));
         }
+        if (overlayFavorite != null) {
+            overlayFavorite.setText(favorite ? "♥" : "♡");
+            overlayFavorite.setTextColor(favorite ? Color.rgb(30,215,96) : Color.rgb(190,210,195));
+        }
     }
 
     private void removeOverlay() {
