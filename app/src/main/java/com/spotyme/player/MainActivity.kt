@@ -278,7 +278,7 @@ private fun SpotymeHome(
     var showSongScreen by remember { mutableStateOf(false) }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null && !showSongScreen) {
-            Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f)) {
+            Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f))) {
                 MiniPlayer(
                     selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics,
                     onOpenTrack = { showSongScreen = true },
