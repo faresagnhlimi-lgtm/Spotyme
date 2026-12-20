@@ -2,7 +2,7 @@ name: Build spotyme APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/spotyme-2-native-kotlin"]
   pull_request:
     branches: [main]
   workflow_dispatch:
