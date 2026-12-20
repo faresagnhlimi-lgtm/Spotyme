@@ -43,15 +43,15 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 <div class="actions">
 <button class="add" id="addBtn">＋ Add music</button>
 <button class="soft" id="newList">＋ Playlist</button>
-<button class="soft" id="lyricsBtn">♪ Add .LRC lyrics</button>
+<button class="soft" id="lyricsBtn">♪ Find online lyrics</button>
 <button class="soft" id="floatingBtn">▣ Floating player</button>
 <input id="files" type="file" accept="audio/*" multiple hidden>
-<input id="lrcFile" type="file" accept=".lrc,.txt,text/plain" hidden>
+
 </div>
 <input class="search" id="search" placeholder="Search songs or artists…">
 <div class="tabs"><button class="tab active" data-view="all">All songs</button><button class="tab" data-view="liked">♥ Liked</button><button class="tab" data-view="lists">Playlists</button></div>
 <div id="content"><div class="empty">Add music from your phone to get started.</div></div>
-<section class="lyrics" id="lyricsPanel"><h3>♪ Lyrics</h3><div id="lyricsContent" class="empty">Choose a song and import its .LRC file.</div></section>
+<section class="lyrics" id="lyricsPanel"><h3>♪ Lyrics</h3><div id="lyricsContent" class="empty">Play a song to find its lyrics online.</div></section>
 </main>
 <section class="player">
 <div class="now"><div class="cover">♫</div><div class="meta"><b id="songTitle">No song playing</b><small id="songArtist">Choose a song</small></div><button class="heart" id="likeCurrent">♡</button></div>
@@ -74,8 +74,34 @@ function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function nativeUpdate(force=false){if(!window.SpotymeAndroid||current<0)return;let now=Date.now();if(!force&&now-nativeLast<2500)return;nativeLast=now;let t=tracks[current];try{SpotymeAndroid.updatePlayer(t.name||'spotyme',t.artist||'',!audio.paused,Math.floor((audio.duration||0)*1000),Math.floor((audio.currentTime||0)*1000))}catch(e){}}
 $('addBtn').onclick=()=>$('files').click();
 $('files').onchange=async e=>{for(const f of e.target.files){const id=Date.now()+'-'+Math.random();const t={id,name:f.name.replace(/\.[^.]+$/,''),artist:'Local file',blob:f,duration:0};tracks.push(t);save(t)}render();e.target.value=''};
-$('lyricsBtn').onclick=()=>{if(current<0){alert('Play or select a song first.');return}$('lrcFile').click()};
-$('lrcFile').onchange=async e=>{const f=e.target.files[0];if(!f||current<0)return;lyrics[tracks[current].id]=await f.text();persist();renderLyrics();e.target.value=''};
+$('lyricsBtn').onclick=()=>fetchOnlineLyrics();
+async function fetchOnlineLyrics(){
+ if(current<0){$('lyricsContent').textContent='Choose a song first.';return}
+ const t=tracks[current],title=(t.name||'').trim(),artist=(t.artist||'').trim();
+ $('lyricsContent').textContent='Searching online lyrics…';
+ $('lyricsBtn').disabled=true;$('lyricsBtn').textContent='Searching…';
+ try{
+  const params=new URLSearchParams({track_name:title});
+  if(artist&&artist!=='Local file')params.set('artist_name',artist);
+  if(t.duration)params.set('duration',String(Math.round(t.duration)));
+  let response=await fetch('https://lrclib.net/api/get?'+params.toString());
+  let data=null;
+  if(response.ok)data=await response.json();
+  if(!data){
+   const q=new URLSearchParams({q:[title,artist!=='Local file'?artist:''].filter(Boolean).join(' ')});
+   response=await fetch('https://lrclib.net/api/search?'+q.toString());
+   if(response.ok){const results=await response.json();data=results.find(x=>x.syncedLyrics||x.plainLyrics)||null}
+  }
+  if(!data||(!data.syncedLyrics&&!data.plainLyrics)){
+   delete lyrics[t.id];persist();
+   $('lyricsContent').textContent='No online lyrics found for this song. Check the song title and artist.';
+  }else{
+   lyrics[t.id]=data.syncedLyrics||data.plainLyrics;persist();renderLyrics();
+  }
+ }catch(err){
+  $('lyricsContent').textContent='Could not connect to the lyrics service. Check your internet connection and try again.';
+ }finally{$('lyricsBtn').disabled=false;$('lyricsBtn').textContent='♪ Find online lyrics'}
+}
 $('floatingBtn').onclick=()=>{if(window.SpotymeAndroid)SpotymeAndroid.showFloating();else alert('Floating player is available in the Android app.')};
 function visible(){let list=tracks;if(view==='liked')list=list.filter(t=>liked.has(t.id));if(view.startsWith('list:'))list=(playlists[view.slice(5)]||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);let q=$('search').value.toLowerCase();return list.filter(t=>(t.name+' '+t.artist).toLowerCase().includes(q))}
 function render(){let c=$('content');if(view==='lists'){c.innerHTML='<div class="library-tools"><button class="add" id="createList">Create playlist</button></div>'+Object.keys(playlists).map(n=>'<div class="playlist" data-list="'+safe(n)+'">'+safe(n)+' <span>'+playlists[n].length+' songs</span></div>').join('');$('createList').onclick=createList;c.querySelectorAll('[data-list]').forEach(el=>el.onclick=()=>{view='list:'+el.dataset.list;renderTabs();render()});return}
@@ -97,7 +123,13 @@ $('shuffle').onclick=()=>{shuffle=!shuffle;$('shuffle').style.color=shuffle?'#1e
 $('repeat').onclick=()=>{repeat=(repeat+1)%3;$('repeat').textContent=repeat===2?'↻¹':'↻';$('repeat').style.color=repeat?'#1ed760':''};
 $('likeCurrent').onclick=()=>{if(current<0)return;let id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').textContent=liked.has(id)?'♥':'♡';$('likeCurrent').classList.toggle('liked',liked.has(id));render()};
 function parseLrc(text){let out=[];for(const line of text.split(/\r?\n/)){let m=line.match(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/);if(m){let frac=(m[3]||'0').padEnd(3,'0');out.push({time:Number(m[1])*60+Number(m[2])+Number(frac)/1000,text:m[4].trim()})}}return out.sort((a,b)=>a.time-b.time)}
-function renderLyrics(){if(current<0||!lyrics[tracks[current].id]){$('lyricsContent').textContent='No .LRC lyrics added for this song.';return}let lines=parseLrc(lyrics[tracks[current].id]);$('lyricsContent').innerHTML=lines.length?lines.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" id="lyric-'+i+'">'+safe(l.text||'♪')+'</div>').join(''):'Could not read timestamps in this LRC file.';syncLyrics()}
+function renderLyrics(){
+ if(current<0||!lyrics[tracks[current].id]){$('lyricsContent').textContent='Lyrics will appear here when found online.';return}
+ const raw=lyrics[tracks[current].id],lines=parseLrc(raw);
+ if(lines.length){$('lyricsContent').innerHTML=lines.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" id="lyric-'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics();return}
+ const plain=String(raw).split(/\r?\n/).filter(Boolean);
+ $('lyricsContent').innerHTML=plain.length?plain.map(line=>'<div class="lyric-line">'+safe(line)+'</div>').join(''):'No lyrics available.';
+}
 function syncLyrics(){if(current<0)return;let lines=parseLrc(lyrics[tracks[current].id]||'');if(!lines.length)return;let active=-1;for(let i=0;i<lines.length;i++){if(lines[i].time<=audio.currentTime)active=i;else break}document.querySelectorAll('.lyric-line').forEach((el,i)=>el.classList.toggle('active',i===active));if(active!==activeLyric){activeLyric=active;let el=$('lyric-'+active);if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 audio.ontimeupdate=()=>{$('current').textContent=fmt(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;syncLyrics();nativeUpdate()};
 audio.onplay=()=>{ setPlayState(true);nativeUpdate(true)};
