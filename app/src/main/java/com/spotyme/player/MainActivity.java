@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     }
 
     private class SpotymeBridge {
-        @JavascriptInterface public void updatePlayer(String title, String artist, boolean playing, long duration, long position) {
+        @JavascriptInterface public void updatePlayer(String title, String artist, boolean playing, long duration, long position, boolean favorite) {
             Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
             i.setAction(SpotymeMediaService.ACTION_UPDATE);
             i.putExtra("title", title);
@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
             i.putExtra("playing", playing);
             i.putExtra("duration", duration);
             i.putExtra("position", position);
+            i.putExtra("favorite", favorite);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
         }
 

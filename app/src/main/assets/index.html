@@ -5,22 +5,26 @@
 <style>
 :root{--green:#1ed760;--bg:#080d0a;--panel:#111a14;--muted:#91a096;--line:#203127}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#173b25 0,#080d0a 55%);color:#f5fff7;font:15px Inter,Arial,sans-serif;letter-spacing:.1px}
-header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:rgba(7,15,10,.94);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
-.logo{font-weight:850;font-size:24px;color:var(--green);letter-spacing:-1.2px}header small{color:var(--muted);font-size:10px;letter-spacing:1.8px;font-weight:700}
-main{padding:22px 17px 225px;max-width:900px;margin:auto}h1{font-size:29px;letter-spacing:-.8px;margin:12px 0 22px}
+header{height:calc(72px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 20px 0;display:flex;align-items:center;justify-content:space-between;background:rgba(7,15,10,.94);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
+.logo{font-weight:850;font-size:clamp(20px,5.5vw,25px);color:var(--green);letter-spacing:-1.2px}header small{color:var(--muted);font-size:clamp(9px,2.5vw,11px);letter-spacing:1.8px;font-weight:700}
+main{padding:26px 17px 225px;max-width:900px;margin:auto}h1{font-size:clamp(25px,7vw,30px);letter-spacing:-.8px;margin:18px 0 22px}
 .actions{display:flex;gap:9px;margin-bottom:20px;flex-wrap:wrap}
 button{border:0;cursor:pointer;font:inherit;transition:transform .16s ease,background .16s ease,opacity .16s ease}button:active{transform:scale(.96)}
 .add{background:linear-gradient(135deg,#39f477,#16c653);color:#061008;font-weight:800;border-radius:14px;padding:13px 18px;box-shadow:0 7px 22px #1ed76022}
 .soft{background:#17241b;color:#e7f5ea;border:1px solid #2b4031;border-radius:14px;padding:12px 14px}
 .search{width:100%;background:#111b14;border:1px solid #263a2b;border-radius:14px;padding:15px;color:#fff;margin:0 0 19px;outline:none}
 .search:focus{border-color:#1ed760;box-shadow:0 0 0 3px #1ed7601c}
+.online-search{margin:0 0 18px;padding:15px;background:linear-gradient(145deg,#122219,#0e1711);border:1px solid #284331;border-radius:18px}
+.online-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.online-head b{font-size:14px}.online-head span{font-size:9px;letter-spacing:1.4px;color:#1ed760;font-weight:800}
+.online-row{display:flex;gap:8px;align-items:center}.online-row .search{margin:0;min-width:0;padding:12px;font-size:13px}.online-row .add{padding:12px 15px}
+.online-results{display:grid;gap:8px;margin-top:10px}.online-result{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;background:#17251b;border:1px solid #263b2c;min-width:0}.online-result img{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#203127}.online-result .online-meta{min-width:0;flex:1}.online-result b,.online-result small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.online-result b{font-size:12px}.online-result small{font-size:10px;color:var(--muted);margin-top:4px}.online-result button{flex:none;padding:9px 11px;border-radius:10px;background:#1ed760;color:#061008;font-weight:800;font-size:11px}.online-note{color:#91a096;font-size:11px;padding:8px 2px;line-height:1.5}
 .tabs{display:flex;gap:8px;overflow:auto;margin-bottom:18px;scrollbar-width:none}.tab{padding:10px 16px;background:#142019;border:1px solid #26382b;border-radius:30px;color:#c9d8cd;white-space:nowrap}
 .tab.active{background:var(--green);border-color:var(--green);color:#061008;font-weight:800}
-.track{display:grid;grid-template-columns:38px 1fr 42px;align-items:center;gap:12px;padding:13px 11px;border-radius:13px;border:1px solid transparent}
+.track{display:grid;grid-template-columns:30px minmax(0,1fr) 44px;align-items:center;gap:12px;padding:13px 11px;border-radius:13px;border:1px solid transparent}
 .track:active,.track.playing{background:#14251a;border-color:#25452e}.num{color:#718579;text-align:center;font-variant-numeric:tabular-nums}
-.track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
+.track>div:nth-child(2){min-width:0;overflow:hidden}.track strong{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
 .track small{color:var(--muted);display:block;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-.heart{background:#14251a;color:#9aaa9e;font-size:21px;padding:0;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1px solid #294632;transition:transform .2s,background .2s,box-shadow .2s,color .2s}.heart.liked{background:#1ed760;color:#061008;border-color:#1ed760;box-shadow:0 0 18px #1ed76045}.heart:active{transform:scale(1.18)}.heart:hover{background:#1c3825;box-shadow:0 0 16px #1ed76028}.heart.liked:hover{background:#39f477}.empty{text-align:center;color:var(--muted);padding:42px 10px}
+.heart{background:#14251a;color:#9aaa9e;font-size:0;padding:0;width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;border:1px solid #294632;transition:transform .2s,background .2s,box-shadow .2s,color .2s}.heart::before{content:"";width:21px;height:19px;display:block;background:currentColor;clip-path:path("M10.5 18.2 C9.2 17.1 1 10.7 1 6.3 C1 2.5 5.8 0.7 10.5 5.1 C15.2 0.7 20 2.5 20 6.3 C20 10.7 11.8 17.1 10.5 18.2 Z")}.heart.liked{background:#1ed760;color:#061008;border-color:#1ed760;box-shadow:0 0 18px #1ed76045}.heart:active{transform:scale(1.18)}.heart:hover{background:#1c3825;box-shadow:0 0 16px #1ed76028}.heart.liked:hover{background:#39f477}.empty{text-align:center;color:var(--muted);padding:42px 10px}
 .lyrics{margin:19px 0;padding:18px;background:#101a13;border:1px solid #263b2c;border-radius:18px;max-height:230px;overflow:auto;text-align:center}
 .lyrics h3{margin:0 0 12px;color:var(--green)}.lyric-line{padding:7px;color:#829388;font-size:14px;transition:all .2s}.lyric-line.active{color:#fff;font-size:19px;font-weight:800;text-shadow:0 0 18px #1ed76055}
 .player{position:fixed;bottom:0;left:0;right:0;background:rgba(12,20,14,.97);border-top:1px solid #294331;padding:13px 17px calc(13px + env(safe-area-inset-bottom));z-index:3;backdrop-filter:blur(18px);box-shadow:0 -12px 35px #0008}
@@ -34,7 +38,7 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 .library-tools{display:flex;gap:8px;flex-wrap:wrap}.playlist{padding:15px;background:#142019;border:1px solid #26382b;border-radius:14px;margin:9px 0;display:flex;justify-content:space-between}
 @media(min-width:700px){main{padding-top:30px}.track{grid-template-columns:48px 1fr 48px;padding:15px}.player{padding-left:max(20px,calc((100vw - 860px)/2));padding-right:max(20px,calc((100vw - 860px)/2))}}
 @media(min-width:700px){main{padding-top:28px}.track{grid-template-columns:50px 1fr 50px;padding:13px}}
-.splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#173b25 0,#080d0a 62%);transition:opacity .55s ease,visibility .55s ease}.splash.hide{opacity:0;visibility:hidden}.splash-mark{width:92px;height:92px;border-radius:29px;display:grid;place-items:center;background:linear-gradient(145deg,#49f783,#0d4a25);color:#06200e;font-size:54px;box-shadow:0 12px 42px #1ed76045;margin-bottom:24px}.splash-name{font-size:42px;font-weight:900;letter-spacing:-2px;color:#f5fff7}.splash-name span{color:#1ed760}.splash-tagline{margin-top:11px;color:#a9c5af;font-size:11px;font-weight:800;letter-spacing:3px}.splash-loader{width:54px;height:3px;border-radius:5px;background:#1c3021;overflow:hidden;margin-top:34px}.splash-loader:after{content:"";display:block;width:45%;height:100%;background:#1ed760;border-radius:5px;animation:loadbar .9s ease-in-out infinite alternate}@keyframes loadbar{to{transform:translateX(125%)}}
+.splash{position:fixed;inset:0;padding-top:36px;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#173b25 0,#080d0a 62%);transition:opacity .55s ease,visibility .55s ease}.splash.hide{opacity:0;visibility:hidden}.splash-mark{width:92px;height:92px;border-radius:29px;display:grid;place-items:center;background:linear-gradient(145deg,#49f783,#0d4a25);color:#06200e;font-size:54px;box-shadow:0 12px 42px #1ed76045;margin-bottom:24px}.splash-name{font-size:clamp(34px,10vw,44px);font-weight:900;letter-spacing:-2px;color:#f5fff7}.splash-name span{color:#1ed760}.splash-tagline{margin-top:11px;color:#a9c5af;font-size:11px;font-weight:800;letter-spacing:3px}.splash-loader{width:54px;height:3px;border-radius:5px;background:#1c3021;overflow:hidden;margin-top:34px}.splash-loader:after{content:"";display:block;width:45%;height:100%;background:#1ed760;border-radius:5px;animation:loadbar .9s ease-in-out infinite alternate}@keyframes loadbar{to{transform:translateX(125%)}}
 </style></head><body>
 <div class="splash" id="splash"><div class="splash-mark">♫</div><div class="splash-name">spoty<span>me</span></div><div class="splash-tagline">THE BEST CHOICE</div><div class="splash-loader"></div></div>
 <header><div class="logo">♫ spotyme</div><small>YOUR MUSIC</small></header>
@@ -43,18 +47,19 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 <div class="actions">
 <button class="add" id="addBtn">＋ Add music</button>
 <button class="soft" id="newList">＋ Playlist</button>
-<button class="soft" id="lyricsBtn">♪ Add .LRC lyrics</button>
+<button class="soft" id="lyricsBtn">♪ Find online lyrics</button>
 <button class="soft" id="floatingBtn">▣ Floating player</button>
 <input id="files" type="file" accept="audio/*" multiple hidden>
-<input id="lrcFile" type="file" accept=".lrc,.txt,text/plain" hidden>
+
 </div>
-<input class="search" id="search" placeholder="Search songs or artists…">
+<input class="search" id="search" placeholder="Search your library…">
+<div class="online-search"><div class="online-head"><b>Discover music</b><span>ONLINE PREVIEWS</span></div><div class="online-row"><input id="onlineQuery" class="search" placeholder="Search songs, artists or albums…"><button class="add" id="onlineSearchBtn">Search</button></div><div id="onlineResults" class="online-results"></div></div>
 <div class="tabs"><button class="tab active" data-view="all">All songs</button><button class="tab" data-view="liked">♥ Liked</button><button class="tab" data-view="lists">Playlists</button></div>
 <div id="content"><div class="empty">Add music from your phone to get started.</div></div>
-<section class="lyrics" id="lyricsPanel"><h3>♪ Lyrics</h3><div id="lyricsContent" class="empty">Choose a song and import its .LRC file.</div></section>
+<section class="lyrics" id="lyricsPanel"><h3>♪ Lyrics</h3><div id="lyricsContent" class="empty">Play a song to find its lyrics online.</div></section>
 </main>
 <section class="player">
-<div class="now"><div class="cover">♫</div><div class="meta"><b id="songTitle">No song playing</b><small id="songArtist">Choose a song</small></div><button class="heart" id="likeCurrent">♡</button></div>
+<div class="now"><div class="cover">♫</div><div class="meta"><b id="songTitle">No song playing</b><small id="songArtist">Choose a song</small></div><button class="heart" id="likeCurrent" aria-label="Toggle favorite"><span aria-hidden="true"></span></button></div>
 <div class="controls"><button class="ctrl" id="shuffle" title="Shuffle">⤨</button><button class="ctrl" id="prev">⏮</button><button class="play" id="play">▶</button><button class="ctrl" id="next">⏭</button><button class="ctrl" id="repeat" title="Repeat">↻</button></div>
 <div class="progress"><span id="current">0:00</span><input id="seek" type="range" min="0" max="100" value="0"><span id="duration">0:00</span></div>
 </section>
@@ -63,41 +68,95 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 const $=id=>document.getElementById(id),audio=$('audio');
 let tracks=[],current=-1,view='all',activeLyric=-1,liked=new Set(JSON.parse(localStorage.getItem('spotyme-liked')||'[]')),playlists=JSON.parse(localStorage.getItem('spotyme-playlists')||'{}'),repeat=0,shuffle=false,db,lyrics={},nativeLast=0;
 try{lyrics=JSON.parse(localStorage.getItem('spotyme-lyrics')||'{}')}catch(e){}
-const req=indexedDB.open('spotyme-library',1);
-req.onupgradeneeded=e=>e.target.result.createObjectStore('songs',{keyPath:'id'});
+const req=indexedDB.open('spotyme-library',2);
+req.onupgradeneeded=e=>{
+ const d=e.target.result,tx=e.target.transaction;
+ if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'id'});
+ if(!d.objectStoreNames.contains('blobs'))d.createObjectStore('blobs',{keyPath:'id'});
+ const songs=tx.objectStore('songs'),blobs=tx.objectStore('blobs');
+ songs.openCursor().onsuccess=ev=>{const cursor=ev.target.result;if(!cursor)return;const item=cursor.value;if(item.blob){blobs.put({id:item.id,blob:item.blob});delete item.blob;cursor.update(item)}cursor.continue()};
+};
 req.onsuccess=e=>{db=e.target.result;db.transaction('songs').objectStore('songs').getAll().onsuccess=ev=>{tracks=ev.target.result||[];render()}};
 req.onerror=()=>{$('content').innerHTML='<div class="empty">Storage is unavailable in this browser.</div>'};
-function save(t){if(db)db.transaction('songs','readwrite').objectStore('songs').put(t)}
+function save(t){if(!db)return;const tx=db.transaction(['songs','blobs'],'readwrite');const meta={...t};delete meta.blob;tx.objectStore('songs').put(meta);if(t.blob)tx.objectStore('blobs').put({id:t.id,blob:t.blob})}
 function persist(){localStorage.setItem('spotyme-liked',JSON.stringify([...liked]));localStorage.setItem('spotyme-playlists',JSON.stringify(playlists));localStorage.setItem('spotyme-lyrics',JSON.stringify(lyrics))}
 function fmt(s){if(!isFinite(s))return'0:00';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function nativeUpdate(force=false){if(!window.SpotymeAndroid||current<0)return;let now=Date.now();if(!force&&now-nativeLast<2500)return;nativeLast=now;let t=tracks[current];try{SpotymeAndroid.updatePlayer(t.name||'spotyme',t.artist||'',!audio.paused,Math.floor((audio.duration||0)*1000),Math.floor((audio.currentTime||0)*1000))}catch(e){}}
+function nativeUpdate(force=false){if(!window.SpotymeAndroid||current<0)return;let now=Date.now();if(!force&&now-nativeLast<2500)return;nativeLast=now;let t=tracks[current];try{SpotymeAndroid.updatePlayer(t.name||'spotyme',t.artist||'',!audio.paused,Math.floor((audio.duration||0)*1000),Math.floor((audio.currentTime||0)*1000),liked.has(t.id))}catch(e){}}
 $('addBtn').onclick=()=>$('files').click();
-$('files').onchange=async e=>{for(const f of e.target.files){const id=Date.now()+'-'+Math.random();const t={id,name:f.name.replace(/\.[^.]+$/,''),artist:'Local file',blob:f,duration:0};tracks.push(t);save(t)}render();e.target.value=''};
-$('lyricsBtn').onclick=()=>{if(current<0){alert('Play or select a song first.');return}$('lrcFile').click()};
-$('lrcFile').onchange=async e=>{const f=e.target.files[0];if(!f||current<0)return;lyrics[tracks[current].id]=await f.text();persist();renderLyrics();e.target.value=''};
+$('files').onchange=async e=>{
+ const files=Array.from(e.target.files||[]);if(!files.length)return;
+ const tx=db&&db.transaction(['songs','blobs'],'readwrite');
+ for(let i=0;i<files.length;i++){const f=files[i],id=Date.now()+'-'+i+'-'+Math.random();
+  const t={id,name:f.name.replace(/\.[^.]+$/,''),artist:'Local file',duration:0};
+  tracks.push(t);if(tx){tx.objectStore('songs').put(t);tx.objectStore('blobs').put({id,blob:f})}else t.blob=f
+ }
+ if(tx)await new Promise(resolve=>{tx.oncomplete=resolve;tx.onerror=resolve;tx.onabort=resolve});
+ render();e.target.value='';
+};
+$('lyricsBtn').onclick=()=>fetchOnlineLyrics();
+$('onlineSearchBtn').onclick=searchOnline;
+$('onlineQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchOnline()});
+async function searchOnline(){const q=$('onlineQuery').value.trim();if(!q){$('onlineResults').innerHTML='<div class="online-note">Type a song or artist to search.</div>';return}const btn=$('onlineSearchBtn');btn.disabled=true;btn.textContent='Searching…';$('onlineResults').innerHTML='<div class="online-note">Searching the music catalogue…</div>';try{const url='https://itunes.apple.com/search?'+new URLSearchParams({term:q,entity:'song',limit:'20',media:'music'});const response=await fetch(url);if(!response.ok)throw new Error('Search unavailable');const data=await response.json();const results=(data.results||[]).filter(x=>x.previewUrl);if(!results.length){$('onlineResults').innerHTML='<div class="online-note">No preview results found. Try another title or artist.</div>';return}$('onlineResults').innerHTML=results.map((x,i)=>'<div class="online-result"><img src="'+safe(x.artworkUrl100||'')+'" alt=""><div class="online-meta"><b>'+safe(x.trackName)+'</b><small>'+safe(x.artistName)+' · '+safe(x.collectionName||'')+'</small></div><button data-online="'+i+'">＋ Add</button></div>').join('');$('onlineResults').querySelectorAll('[data-online]').forEach(b=>b.onclick=()=>{const x=results[Number(b.dataset.online)];let t=tracks.find(t=>t.previewUrl===x.previewUrl);if(!t){t={id:'online-'+x.trackId,name:x.trackName,artist:x.artistName,album:x.collectionName||'',duration:Math.round((x.trackTimeMillis||30000)/1000),previewUrl:x.previewUrl,artwork:x.artworkUrl100||''};tracks.unshift(t);save(t);render()}play(tracks.indexOf(t));b.textContent='Added';b.disabled=true});}catch(e){$('onlineResults').innerHTML='<div class="online-note">Could not search right now. Check your connection and try again.</div>'}finally{btn.disabled=false;btn.textContent='Search'}}
+async function fetchOnlineLyrics(){
+ if(current<0){$('lyricsContent').textContent='Choose a song first.';return}
+ const t=tracks[current],title=(t.name||'').trim(),artist=(t.artist||'').trim();
+ $('lyricsContent').textContent='Searching online lyrics…';
+ $('lyricsBtn').disabled=true;$('lyricsBtn').textContent='Searching…';
+ try{
+  const params=new URLSearchParams({track_name:title});
+  if(artist&&artist!=='Local file')params.set('artist_name',artist);
+  if(t.duration)params.set('duration',String(Math.round(t.duration)));
+  let response=await fetch('https://lrclib.net/api/get?'+params.toString());
+  let data=null;
+  if(response.ok)data=await response.json();
+  if(!data){
+   const q=new URLSearchParams({q:[title,artist!=='Local file'?artist:''].filter(Boolean).join(' ')});
+   response=await fetch('https://lrclib.net/api/search?'+q.toString());
+   if(response.ok){const results=await response.json();data=results.find(x=>x.syncedLyrics||x.plainLyrics)||null}
+  }
+  if(!data||(!data.syncedLyrics&&!data.plainLyrics)){
+   delete lyrics[t.id];persist();
+   $('lyricsContent').textContent='No online lyrics found for this song. Check the song title and artist.';
+  }else{
+   lyrics[t.id]=data.syncedLyrics||data.plainLyrics;persist();renderLyrics();
+  }
+ }catch(err){
+  $('lyricsContent').textContent='Could not connect to the lyrics service. Check your internet connection and try again.';
+ }finally{$('lyricsBtn').disabled=false;$('lyricsBtn').textContent='♪ Find online lyrics'}
+}
 $('floatingBtn').onclick=()=>{if(window.SpotymeAndroid)SpotymeAndroid.showFloating();else alert('Floating player is available in the Android app.')};
 function visible(){let list=tracks;if(view==='liked')list=list.filter(t=>liked.has(t.id));if(view.startsWith('list:'))list=(playlists[view.slice(5)]||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);let q=$('search').value.toLowerCase();return list.filter(t=>(t.name+' '+t.artist).toLowerCase().includes(q))}
 function render(){let c=$('content');if(view==='lists'){c.innerHTML='<div class="library-tools"><button class="add" id="createList">Create playlist</button></div>'+Object.keys(playlists).map(n=>'<div class="playlist" data-list="'+safe(n)+'">'+safe(n)+' <span>'+playlists[n].length+' songs</span></div>').join('');$('createList').onclick=createList;c.querySelectorAll('[data-list]').forEach(el=>el.onclick=()=>{view='list:'+el.dataset.list;renderTabs();render()});return}
 let list=visible();if(!list.length){c.innerHTML='<div class="empty">No songs here yet. Add music to your library.</div>';return}
-c.innerHTML=list.map((t,i)=>'<div class="track '+(tracks.indexOf(t)===current?'playing':'')+'" data-id="'+safe(t.id)+'"><div class="num">'+(i+1)+'</div><div><strong>'+safe(t.name)+'</strong><small>'+safe(t.artist)+' · '+fmt(t.duration)+(lyrics[t.id]?' · ♪ LRC':'')+'</small></div><button class="heart '+(liked.has(t.id)?'liked':'')+'" data-like="'+safe(t.id)+'" aria-label="Toggle favorite" aria-pressed="'+liked.has(t.id)+'">'+(liked.has(t.id)?'♥':'♡')+'</button></div>').join('');
+c.innerHTML=list.map((t,i)=>'<div class="track '+(tracks.indexOf(t)===current?'playing':'')+'" data-id="'+safe(t.id)+'"><div class="num">'+(i+1)+'</div><div><strong>'+safe(t.name)+'</strong><small>'+safe(t.artist)+' · '+fmt(t.duration)+(lyrics[t.id]?' · ♪ LRC':'')+'</small></div><button class="heart '+(liked.has(t.id)?'liked':'')+'" data-like="'+safe(t.id)+'" aria-label="Toggle favorite" aria-pressed="'+liked.has(t.id)+'"><span aria-hidden="true"></span></button></div>').join('');
 c.querySelectorAll('.track').forEach(el=>el.onclick=ev=>{if(ev.target.closest('[data-like]'))return;play(tracks.findIndex(t=>t.id===el.dataset.id))});
-c.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let id=b.dataset.like;liked.has(id)?liked.delete(id):liked.add(id);persist();render()})}
+c.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let id=b.dataset.like;liked.has(id)?liked.delete(id):liked.add(id);persist();render();if(tracks[current]?.id===id)nativeUpdate(true)})}
 function renderTabs(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view))}
 function createList(){let n=prompt('Playlist name');if(n){playlists[n]=playlists[n]||[];persist();view='lists';renderTabs();render()}}
 $('newList').onclick=createList;
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.view;renderTabs();render()});
 $('search').oninput=render;
 function setPlayState(isPlaying){$('play').classList.toggle('is-playing',!!isPlaying)}
-function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];audio.src=URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;setPlayState(true);$('likeCurrent').textContent=liked.has(t.id)?'♥':'♡';$('likeCurrent').classList.toggle('liked',liked.has(t.id));render();renderLyrics();nativeUpdate(true)}
+async function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];
+ if(!t.previewUrl&&!t.blob&&db){const blob=await new Promise(resolve=>{const r=db.transaction('blobs').objectStore('blobs').get(t.id);r.onsuccess=()=>resolve(r.result?.blob||null);r.onerror=()=>resolve(null)});t.blob=blob}
+ if(!t.previewUrl&&!t.blob)return;
+ if(audio.src.startsWith('blob:'))URL.revokeObjectURL(audio.src);
+ audio.src=t.previewUrl||URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;setPlayState(true);$('likeCurrent').classList.toggle('liked',liked.has(t.id));render();renderLyrics();nativeUpdate(true);if(!lyrics[t.id])fetchOnlineLyrics()}
 $('play').onclick=()=>{if(current<0){if(tracks.length)play(0)}else if(audio.paused){audio.play();$('play').textContent='Ⅱ'}else{audio.pause();$('play').textContent='▶'}nativeUpdate(true)};
 function step(dir){if(!tracks.length)return;let i=current;if(shuffle&&tracks.length>1){do{i=Math.floor(Math.random()*tracks.length)}while(i===current)}else i=(current+dir+tracks.length)%tracks.length;play(i)}
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
 $('shuffle').onclick=()=>{shuffle=!shuffle;$('shuffle').style.color=shuffle?'#1ed760':''};
 $('repeat').onclick=()=>{repeat=(repeat+1)%3;$('repeat').textContent=repeat===2?'↻¹':'↻';$('repeat').style.color=repeat?'#1ed760':''};
-$('likeCurrent').onclick=()=>{if(current<0)return;let id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').textContent=liked.has(id)?'♥':'♡';$('likeCurrent').classList.toggle('liked',liked.has(id));render()};
+$('likeCurrent').onclick=()=>{if(current<0)return;let id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').classList.toggle('liked',liked.has(id));render();nativeUpdate(true)};
 function parseLrc(text){let out=[];for(const line of text.split(/\r?\n/)){let m=line.match(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/);if(m){let frac=(m[3]||'0').padEnd(3,'0');out.push({time:Number(m[1])*60+Number(m[2])+Number(frac)/1000,text:m[4].trim()})}}return out.sort((a,b)=>a.time-b.time)}
-function renderLyrics(){if(current<0||!lyrics[tracks[current].id]){$('lyricsContent').textContent='No .LRC lyrics added for this song.';return}let lines=parseLrc(lyrics[tracks[current].id]);$('lyricsContent').innerHTML=lines.length?lines.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" id="lyric-'+i+'">'+safe(l.text||'♪')+'</div>').join(''):'Could not read timestamps in this LRC file.';syncLyrics()}
+function renderLyrics(){
+ if(current<0||!lyrics[tracks[current].id]){$('lyricsContent').textContent='Lyrics will appear here when found online.';return}
+ const raw=lyrics[tracks[current].id],lines=parseLrc(raw);
+ if(lines.length){$('lyricsContent').innerHTML=lines.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" id="lyric-'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics();return}
+ const plain=String(raw).split(/\r?\n/).filter(Boolean);
+ $('lyricsContent').innerHTML=plain.length?plain.map(line=>'<div class="lyric-line">'+safe(line)+'</div>').join(''):'No lyrics available.';
+}
 function syncLyrics(){if(current<0)return;let lines=parseLrc(lyrics[tracks[current].id]||'');if(!lines.length)return;let active=-1;for(let i=0;i<lines.length;i++){if(lines[i].time<=audio.currentTime)active=i;else break}document.querySelectorAll('.lyric-line').forEach((el,i)=>el.classList.toggle('active',i===active));if(active!==activeLyric){activeLyric=active;let el=$('lyric-'+active);if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 audio.ontimeupdate=()=>{$('current').textContent=fmt(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;syncLyrics();nativeUpdate()};
 audio.onplay=()=>{ setPlayState(true);nativeUpdate(true)};
@@ -105,7 +164,7 @@ audio.onpause=()=>{ setPlayState(false);nativeUpdate(true)};
 audio.onloadedmetadata=()=>{$('duration').textContent=fmt(audio.duration);if(current>=0){tracks[current].duration=audio.duration;save(tracks[current]);render()}nativeUpdate(true)};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=$('seek').value/100*audio.duration};
 audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(repeat===1){audio.currentTime=0;audio.play()}else step(1)};
-window.spotymeNativeCommand=function(command,position){if(command==='play'){if(current<0&&tracks.length)play(0);else if(audio.paused)audio.play().catch(()=>{});nativeUpdate(true)}else if(command==='pause'){audio.pause();setPlayState(false);nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
+window.spotymeNativeCommand=function(command,position){if(command==='play'){if(current<0&&tracks.length)play(0);else if(audio.paused)audio.play().catch(()=>{});nativeUpdate(true)}else if(command==='pause'){audio.pause();setPlayState(false);nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='favorite'&&current>=0){const id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').classList.toggle('liked',liked.has(id));render();nativeUpdate(true)}else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
 render();
 window.addEventListener('load',()=>setTimeout(()=>$('splash')?.classList.add('hide'),1450));
 </script></body></html>
