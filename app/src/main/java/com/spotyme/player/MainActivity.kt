@@ -30,6 +30,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,8 @@ class MainActivity : ComponentActivity() {
     }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var tracks by mutableStateOf<List<Track>>(emptyList())
+    private var favorites by mutableStateOf<Set<Long>>(emptySet())
+    private var language by mutableStateOf("ar")
     private var onlineTracks by mutableStateOf<List<Track>>(emptyList())
     private var onlineLoading by mutableStateOf(false)
     private var selected by mutableStateOf<Track?>(null)
@@ -95,6 +99,10 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(8, 13, 10)
         window.navigationBarColor = android.graphics.Color.rgb(8, 13, 10)
 
+        val savedPrefs = getSharedPreferences("spotyme_playback", MODE_PRIVATE)
+        favorites = savedPrefs.getStringSet("favorite_ids", emptySet())?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+        language = savedPrefs.getString("language", "ar") ?: "ar"
+
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Neon, background = Ink, surface = Panel,
@@ -102,6 +110,8 @@ class MainActivity : ComponentActivity() {
             )) {
                 SpotymeHome(
                     tracks = tracks, selected = selected, playing = isPlaying,
+                    favorites = favorites, language = language, onFavorite = ::toggleFavorite,
+                    onLanguage = { language = it; savedPrefs.edit().putString("language", it).apply() },
                     shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
                     onToggleShuffle = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } },
                     onToggleRepeat = { controller?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE } },
@@ -138,6 +148,11 @@ class MainActivity : ComponentActivity() {
                 restorePlaybackIfReady()
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun toggleFavorite(track: Track) {
+        favorites = if (track.id in favorites) favorites - track.id else favorites + track.id
+        getSharedPreferences("spotyme_playback", MODE_PRIVATE).edit().putStringSet("favorite_ids", favorites.map { it.toString() }.toSet()).apply()
     }
 
     private fun searchOnline(query: String) {
@@ -213,7 +228,7 @@ class MainActivity : ComponentActivity() {
         MediaItem.Builder()
             .setMediaId(track.id.toString())
             .setUri(track.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).setArtworkUri(track.albumArtUri).build())
             .build()
     }
 
@@ -264,8 +279,49 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun WelcomeScreen(language: String, onLanguage: (String) -> Unit, onContinue: () -> Unit) {
+    val arabic = language == "ar"
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF164A2A), Color(0xFF09140D), Ink))), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp)
+            .shadow(24.dp, RoundedCornerShape(30.dp), ambientColor = Neon.copy(alpha = 0.20f), spotColor = Neon.copy(alpha = 0.25f))
+            .background(Color(0xE9111D15), RoundedCornerShape(30.dp)).padding(horizontal = 24.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(92.dp).shadow(22.dp, CircleShape, ambientColor = Neon.copy(alpha = 0.55f), spotColor = Neon.copy(alpha = 0.45f))
+                .background(Brush.linearGradient(listOf(Neon, Color(0xFF087A3A))), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(52.dp))
+            }
+            Spacer(Modifier.height(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("spoty", color = Color.White, fontSize = 39.sp, fontWeight = FontWeight.Black)
+                Text("me", color = Neon, fontSize = 39.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(if (arabic) "خيارك الأفضل للموسيقى" else "Your best choice for music", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(if (arabic) "كل موسيقاك، بتجربة أنيقة ونبض أخضر." else "All your music, wrapped in a smooth neon experience.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(28.dp))
+            Text(if (arabic) "اختر اللغة" else "CHOOSE LANGUAGE", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("ar" to "العربية", "en" to "English").forEach { (code, label) ->
+                    FilterChip(selected = language == code, onClick = { onLanguage(code) }, label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF1B482B), selectedLabelColor = Neon))
+                }
+            }
+            Spacer(Modifier.height(26.dp))
+            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(54.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Neon, contentColor = Color.Black), shape = RoundedCornerShape(17.dp)) {
+                Text(if (arabic) "ابدأ الاستماع" else "Start listening", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null)
+            }
+        }
+    }
+}
+
+@Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
+    favorites: Set<Long>, language: String, onFavorite: (Track) -> Unit, onLanguage: (String) -> Unit,
     shuffleEnabled: Boolean, repeatEnabled: Boolean, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
@@ -276,6 +332,9 @@ private fun SpotymeHome(
     var libraryView by remember { mutableStateOf("All") }
     var onlineMode by remember { mutableStateOf(false) }
     var showSongScreen by remember { mutableStateOf(false) }
+    var showWelcome by remember { mutableStateOf(true) }
+    val arabic = language == "ar"
+    if (showWelcome) { WelcomeScreen(language, onLanguage) { showWelcome = false }; return }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null && !showSongScreen) {
             Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f))) {
@@ -290,6 +349,7 @@ private fun SpotymeHome(
         if (showSongScreen && selected != null) {
             NowPlayingScreen(
                 track = selected, playing = playing, shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
+                favorite = selected.id in favorites, onToggleFavorite = { onFavorite(selected) },
                 onToggleShuffle = onToggleShuffle, onToggleRepeat = onToggleRepeat,
                 onBack = { showSongScreen = false }, onToggle = onToggle,
                 onPrevious = onPrevious, onNext = onNext,
@@ -303,14 +363,14 @@ private fun SpotymeHome(
                 IconButton(onClick = onFloatingToggle) { Icon(Icons.Default.PictureInPictureAlt, "Floating player", tint = Neon) }
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Sync, "Refresh library", tint = Neon) }
             }
-            Text("YOUR MUSIC, YOUR FLOW  ✦", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text(if (arabic) "موسيقاك، على مزاجك ✦" else "YOUR MUSIC, YOUR FLOW ✦", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(24.dp))
-            Text("Listen to", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-            Text("what moves you.", color = Neon, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text(if (arabic) "استمع إلى" else "Listen to", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text(if (arabic) "ما يلهمك." else "what moves you.", color = Neon, fontSize = 29.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
             OutlinedTextField(value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("Search your library", color = Muted) },
+                placeholder = { Text(if (arabic) "ابحث في مكتبتك" else "Search your library", color = Muted) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = Neon) },
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -318,23 +378,23 @@ private fun SpotymeHome(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White
                 ))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = !onlineMode, onClick = { onlineMode = false }, label = { Text("On device") })
+                FilterChip(selected = !onlineMode, onClick = { onlineMode = false }, label = { Text(if (arabic) "الهاتف" else "On device") })
                 Spacer(Modifier.width(8.dp))
-                FilterChip(selected = onlineMode, onClick = { onlineMode = true }, label = { Text("Online") })
+                FilterChip(selected = onlineMode, onClick = { onlineMode = true }, label = { Text(if (arabic) "الإنترنت" else "Online") })
                 if (onlineMode) {
                     Spacer(Modifier.weight(1f))
                     Button(onClick = { onSearchOnline(query) }, enabled = query.isNotBlank() && !onlineLoading) {
-                        Text(if (onlineLoading) "Searching…" else "Search")
+                        Text(if (onlineLoading) { if (arabic) "جارٍ البحث…" else "Searching…" } else { if (arabic) "بحث" else "Search" })
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("All", "Recent", "Artists", "Albums", "Folders")) { view ->
+                items(listOf("All", "Recent", "Artists", "Albums", "Folders", "Favorites")) { view ->
                     FilterChip(
                         selected = libraryView == view,
                         onClick = { libraryView = view },
-                        label = { Text(view) },
+                        label = { Text(if (arabic) when (view) { "All" -> "الكل"; "Recent" -> "الأخيرة"; "Artists" -> "الفنانون"; "Albums" -> "الألبومات"; "Folders" -> "المجلدات"; else -> "المفضلة" } else view) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFF1B3423),
                             selectedLabelColor = Neon
@@ -344,9 +404,9 @@ private fun SpotymeHome(
             }
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your library", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(if (arabic) "مكتبتك الموسيقية" else "Your library", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("${tracks.size} TRACKS", color = Muted, fontSize = 10.sp)
+                Text(if (arabic) "${tracks.size} أغنية" else "${tracks.size} TRACKS", color = Muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(10.dp))
             if (onlineMode) {
@@ -356,7 +416,7 @@ private fun SpotymeHome(
                     }
                 } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(onlineTracks, key = { it.id }) { track ->
-                        TrackRow(track, selected?.id == track.id, onClick = { onPlayOnline(track); showSongScreen = true })
+                        TrackRow(track, selected?.id == track.id, favorites.contains(track.id), onFavorite = { onFavorite(track) }, onClick = { onPlayOnline(track); showSongScreen = true })
                     }
                 }
             } else {
@@ -365,11 +425,12 @@ private fun SpotymeHome(
                         it.album.contains(query, true) || it.folder.contains(query, true)
                 }
                 val groups: List<Pair<String, List<Track>>> = when (libraryView) {
-                    "Recent" -> listOf("Recently added" to matching.sortedByDescending { it.dateAdded })
+                    "Recent" -> listOf((if (arabic) "أضيفت مؤخراً" else "Recently added") to matching.sortedByDescending { it.dateAdded })
+                    "Favorites" -> listOf((if (arabic) "أغانيك المفضلة" else "Your favorites") to matching.filter { it.id in favorites })
                     "Artists" -> matching.groupBy { it.artist.ifBlank { "Unknown artist" } }.toSortedMap().toList()
                     "Albums" -> matching.groupBy { it.album.ifBlank { "Unknown album" } }.toSortedMap().toList()
                     "Folders" -> matching.groupBy { it.folder.ifBlank { "Music" } }.toSortedMap().toList()
-                    else -> listOf("All songs" to matching)
+                    else -> listOf((if (arabic) "كل الأغاني" else "All songs") to matching)
                 }
                 if (matching.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -382,7 +443,7 @@ private fun SpotymeHome(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp))
                         }
                         items(groupTracks, key = { it.id }) { track ->
-                            TrackRow(track, selected?.id == track.id, onClick = { onPlay(track); showSongScreen = true })
+                            TrackRow(track, selected?.id == track.id, favorites.contains(track.id), onFavorite = { onFavorite(track) }, onClick = { onPlay(track); showSongScreen = true })
                         }
                     }
                 }
@@ -392,7 +453,7 @@ private fun SpotymeHome(
 }
 
 @Composable
-private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
+private fun TrackRow(track: Track, active: Boolean, favorite: Boolean, onFavorite: () -> Unit, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             AlbumArtwork(track, Modifier.fillMaxSize(), 12)
@@ -401,6 +462,7 @@ private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
             Text(track.title, color = if (active) Neon else Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        IconButton(onClick = onFavorite, modifier = Modifier.size(36.dp)) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorite", tint = if (favorite) Neon else Muted, modifier = Modifier.size(19.dp)) }
         if (active) Icon(Icons.Default.GraphicEq, null, tint = Neon)
     }
 }
@@ -448,12 +510,13 @@ private fun MiniPlayer(
 @Composable
 private fun NowPlayingScreen(
     track: Track, playing: Boolean, shuffleEnabled: Boolean, repeatEnabled: Boolean,
+    favorite: Boolean, onToggleFavorite: () -> Unit,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onBack: () -> Unit,
     onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onLyrics: () -> Unit, lyrics: String, lyricsLoading: Boolean
 ) {
     Column(
-        Modifier.fillMaxSize().background(Ink).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF12351F), Ink, Color(0xFF050806)))).statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -470,6 +533,7 @@ private fun NowPlayingScreen(
         Spacer(Modifier.weight(0.7f))
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 18.dp)
+                .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = Neon.copy(alpha = 0.28f), spotColor = Neon.copy(alpha = 0.32f))
                 .background(
                     androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1ED760).copy(alpha = 0.22f), Color(0xFF0C3820), Color(0xFF17251B))),
                     RoundedCornerShape(28.dp)
@@ -484,7 +548,7 @@ private fun NowPlayingScreen(
                 Text(track.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(track.artist, color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
             }
-            Icon(Icons.Default.FavoriteBorder, "Favorite", tint = Neon, modifier = Modifier.size(26.dp))
+            IconButton(onClick = onToggleFavorite) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorite", tint = if (favorite) Neon else Muted, modifier = Modifier.size(26.dp)) }
         }
         Spacer(Modifier.height(28.dp))
         LinearProgressIndicator(
