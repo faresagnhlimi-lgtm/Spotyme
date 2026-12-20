@@ -11,6 +11,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
+import android.provider.MediaStore;
+import android.database.Cursor;
+import android.content.ContentUris;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -24,6 +29,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int PICK_AUDIO = 41;
     private static final int REQUEST_OVERLAY = 42;
+    private static final int REQUEST_AUDIO = 44;
     private boolean webPageReady = false;
     private final java.util.ArrayDeque<String> pendingMediaCommands = new java.util.ArrayDeque<>();
 
@@ -93,6 +99,12 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(mediaReceiver, filter);
         webView.loadUrl("file:///android_asset/index.html");
+        requestAudioLibraryPermission();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (webView != null && webPageReady) webView.post(() -> webView.evaluateJavascript("window.autoImportDeviceMusic && window.autoImportDeviceMusic()", null));
     }
 
     private void dispatchMediaCommand(String command, long position) {
@@ -105,7 +117,37 @@ public class MainActivity extends Activity {
                 "window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "'," + position + ")", null));
     }
 
+
+    private void requestAudioLibraryPermission() {
+        String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{permission}, REQUEST_AUDIO);
+    }
+    private boolean hasAudioPermission() {
+        String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+    private String getDeviceAudioLibrary() {
+        JSONArray result = new JSONArray();
+        if (!hasAudioPermission()) return result.toString();
+        String[] projection = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DISPLAY_NAME};
+        try (Cursor cursor = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")) {
+            if (cursor != null) {
+                int idCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID), titleCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE), artistCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST), durationCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION), nameCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
+                while(cursor.moveToNext()) {
+                    long mediaId=cursor.getLong(idCol); Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,mediaId); JSONObject item=new JSONObject();
+                    item.put("id","device-"+mediaId); String title=cursor.getString(titleCol); item.put("name",title==null||title.isEmpty()?cursor.getString(nameCol):title);
+                    String artist=cursor.getString(artistCol); item.put("artist",artist==null||artist.equals("<unknown>")?"Unknown artist":artist);
+                    item.put("duration",cursor.getLong(durationCol)/1000.0); item.put("uri",uri.toString()); item.put("source","device"); result.put(item);
+                }
+            }
+        } catch(Exception ignored) {}
+        return result.toString();
+    }
+
     private class SpotymeBridge {
+        @JavascriptInterface public boolean hasAudioPermission() { return MainActivity.this.hasAudioPermission(); }
+        @JavascriptInterface public String getDeviceAudioLibrary() { return MainActivity.this.getDeviceAudioLibrary(); }
+
         @JavascriptInterface public void updatePlayer(String title, String artist, boolean playing, long duration, long position, boolean favorite) {
             Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
             i.setAction(SpotymeMediaService.ACTION_UPDATE);
