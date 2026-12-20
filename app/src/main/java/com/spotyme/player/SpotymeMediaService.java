@@ -39,6 +39,7 @@ public class SpotymeMediaService extends Service {
     private MediaSessionCompat session;
     private WindowManager windowManager;
     private View overlay;
+    private WindowManager.LayoutParams overlayParams;
     private TextView overlayTitle, overlayArtist, overlayPlay;
     private String title = "spotyme", artist = "Your music";
     private boolean playing = false;
@@ -212,14 +213,42 @@ public class SpotymeMediaService extends Service {
 
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY :
                 WindowManager.LayoutParams.TYPE_PHONE;
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+        overlayParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        params.y = dp(90);
+        overlayParams.gravity = Gravity.TOP | Gravity.START;
+        overlayParams.x = dp(16);
+        overlayParams.y = dp(90);
+        final float[] dragStart = new float[2];
+        final int[] windowStart = new int[2];
+        row.setOnTouchListener((view, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    dragStart[0] = event.getRawX();
+                    dragStart[1] = event.getRawY();
+                    windowStart[0] = overlayParams.x;
+                    windowStart[1] = overlayParams.y;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    int screenW = getResources().getDisplayMetrics().widthPixels;
+                    int screenH = getResources().getDisplayMetrics().heightPixels;
+                    int maxX = Math.max(0, screenW - shell.getWidth());
+                    int maxY = Math.max(dp(24), screenH - shell.getHeight() - dp(32));
+                    overlayParams.x = Math.max(0, Math.min(maxX,
+                            windowStart[0] + Math.round(event.getRawX() - dragStart[0])));
+                    overlayParams.y = Math.max(dp(24), Math.min(maxY,
+                            windowStart[1] + Math.round(event.getRawY() - dragStart[1])));
+                    try { windowManager.updateViewLayout(shell, overlayParams); } catch (Exception ignored) {}
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+            }
+            return false;
+        });
         overlay = shell;
-        try { windowManager.addView(overlay, params); } catch (Exception e) { overlay = null; }
+        try { windowManager.addView(overlay, overlayParams); } catch (Exception e) { overlay = null; overlayParams = null; }
     }
 
     private int dp(float value) {
@@ -261,6 +290,7 @@ public class SpotymeMediaService extends Service {
         if (overlay != null && windowManager != null) {
             try { windowManager.removeView(overlay); } catch (Exception ignored) {}
             overlay = null;
+            overlayParams = null;
         }
     }
 
