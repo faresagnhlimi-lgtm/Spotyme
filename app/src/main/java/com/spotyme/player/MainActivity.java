@@ -1,5 +1,6 @@
 package com.spotyme.player;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -8,6 +9,7 @@ import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -34,7 +36,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xFF080B10);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {\n            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 43);\n        }\n        getWindow().setStatusBarColor(0xFF080B10);
         getWindow().setNavigationBarColor(0xFF080B10);
         webView = new WebView(this);
         setContentView(webView);
@@ -77,7 +79,7 @@ public class MainActivity extends Activity {
             i.putExtra("playing", playing);
             i.putExtra("duration", duration);
             i.putExtra("position", position);
-            startForegroundService(i);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
         }
 
         @JavascriptInterface public void showFloating() {
