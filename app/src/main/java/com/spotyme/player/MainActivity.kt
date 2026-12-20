@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -388,7 +390,7 @@ private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onP
         onDismissRequest = { showLyrics = false },
         confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("Close", color = Neon) } },
         title = { Text("Lyrics · " + track.title) },
-        text = { Text(if (lyricsLoading) "Finding lyrics…" else lyrics, maxLines = 22, overflow = TextOverflow.Ellipsis) },
+        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(if (lyricsLoading) "Finding lyrics…" else lyrics) } },
         containerColor = Panel
     )
 }
