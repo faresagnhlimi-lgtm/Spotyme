@@ -183,6 +183,9 @@ public class SpotymeMediaService extends Service {
             if (row.getChildAt(0) instanceof TextView) {
                 ((TextView) row.getChildAt(0)).setText("♫  " + (title == null ? "spotyme" : title));
             }
+            if (row.getChildAt(2) instanceof Button) {
+                ((Button) row.getChildAt(2)).setText(playing ? "Ⅱ" : "▶");
+            }
         }
     }
 
