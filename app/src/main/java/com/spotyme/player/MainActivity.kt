@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                     onToggleRepeat = { controller?.let { it.repeatMode = if (it.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE } },
                     onPlay = ::playTrack,
                     onToggle = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                    onSeek = { position -> controller?.seekTo(position); playbackPositionMs = position; savePlaybackState() },
                     onPrevious = { controller?.seekToPreviousMediaItem() },
                     onNext = { controller?.seekToNextMediaItem() },
                     onRefresh = { loadTracks() },
@@ -365,7 +366,7 @@ private fun SpotymeHome(
     favorites: Set<Long>, language: String, welcomeCompleted: Boolean, onWelcomeCompleted: () -> Unit,
     onFavorite: (Track) -> Unit, onLanguage: (String) -> Unit,
     shuffleEnabled: Boolean, repeatEnabled: Boolean, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit,
-    onPlay: (Track) -> Unit, onToggle: () -> Unit,
+    onPlay: (Track) -> Unit, onToggle: () -> Unit, onSeek: (Long) -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
     lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit,
     onlineTracks: List<Track>, onlineLoading: Boolean, onSearchOnline: (String) -> Unit, onPlayOnline: (Track) -> Unit
@@ -381,7 +382,7 @@ private fun SpotymeHome(
         if (selected != null && !showSongScreen) {
             Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f))) {
                 MiniPlayer(
-                    selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics,
+                    selected, playing, positionMs, durationMs, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics,
                     onOpenTrack = { showSongScreen = true },
                     modifier = Modifier.navigationBarsPadding().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)
                 )
@@ -394,7 +395,7 @@ private fun SpotymeHome(
                 shuffleEnabled = shuffleEnabled, repeatEnabled = repeatEnabled,
                 favorite = selected.id in favorites, onToggleFavorite = { onFavorite(selected) }, language = language,
                 onToggleShuffle = onToggleShuffle, onToggleRepeat = onToggleRepeat,
-                onBack = { showSongScreen = false }, onToggle = onToggle,
+                onBack = { showSongScreen = false }, onToggle = onToggle, onSeek = onSeek,
                 onPrevious = onPrevious, onNext = onNext,
                 onLyrics = { onLyrics(selected) }, lyrics = lyrics, lyricsLoading = lyricsLoading
             )
@@ -415,10 +416,10 @@ private fun SpotymeHome(
             Text(if (arabic) "موسيقاك." else "right here.", color = Neon, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             if (tracks.isNotEmpty() && !onlineMode) {
-                Text(if (arabic) "استمع من جديد" else "JUMP BACK IN", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (arabic) "أُضيفت مؤخراً" else "RECENTLY ADDED", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                    items(tracks.take(10), key = { "recent:${it.id}" }) { track ->
+                    items(tracks.sortedByDescending { it.dateAdded }.take(10), key = { "recent:${it.id}" }) { track ->
                         Column(Modifier.width(112.dp).clickable { onPlay(track); showSongScreen = true }) {
                             AlbumArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f), 14)
                             Text(track.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -533,41 +534,37 @@ private fun TrackRow(track: Track, active: Boolean, favorite: Boolean, onFavorit
 
 @Composable
 private fun MiniPlayer(
-    track: Track, playing: Boolean, onToggle: () -> Unit,
+    track: Track, playing: Boolean, positionMs: Long, durationMs: Long, onToggle: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
     lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit,
     onOpenTrack: () -> Unit, modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 66.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            Modifier.weight(1f).clickable(onClick = onOpenTrack).padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(46.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                AlbumArtwork(track, Modifier.fillMaxSize(), 12)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable(onClick = onOpenTrack).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AlbumArtwork(track, Modifier.size(46.dp), 12)
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(25.dp))
             }
-        }
-        IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(27.dp))
-        }
-        Surface(
-            onClick = onToggle, shape = CircleShape, color = Neon,
-            modifier = Modifier.size(44.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color.Black, modifier = Modifier.size(27.dp))
+            Surface(onClick = onToggle, shape = CircleShape, color = Neon, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color.Black, modifier = Modifier.size(26.dp))
+                }
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(25.dp))
             }
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(27.dp))
-        }
+        LinearProgressIndicator(
+            progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
+            modifier = Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 2.dp),
+            color = Neon, trackColor = Color(0xFF29372D)
+        )
     }
 }
 
@@ -577,9 +574,14 @@ private fun NowPlayingScreen(
     shuffleEnabled: Boolean, repeatEnabled: Boolean,
     favorite: Boolean, onToggleFavorite: () -> Unit, language: String,
     onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit, onBack: () -> Unit,
-    onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
+    onToggle: () -> Unit, onSeek: (Long) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onLyrics: () -> Unit, lyrics: String, lyricsLoading: Boolean
 ) {
+    var scrubFraction by remember(track.id) { mutableFloatStateOf(if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f) }
+    var scrubbing by remember(track.id) { mutableStateOf(false) }
+    LaunchedEffect(positionMs, durationMs, scrubbing) {
+        if (!scrubbing) scrubFraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    }
     val arabic = language == "ar"
     Column(
         Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF12351F), Ink, Color(0xFF050806)))).statusBarsPadding().navigationBarsPadding()
@@ -617,13 +619,19 @@ private fun NowPlayingScreen(
             IconButton(onClick = onToggleFavorite) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorite", tint = if (favorite) Neon else Muted, modifier = Modifier.size(26.dp)) }
         }
         Spacer(Modifier.height(28.dp))
-        LinearProgressIndicator(
-            progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
-            modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = Neon, trackColor = Color(0xFF29372D)
+        Slider(
+            value = scrubFraction,
+            onValueChange = { scrubFraction = it; scrubbing = true },
+            onValueChangeFinished = {
+                if (durationMs > 0L) onSeek((scrubFraction * durationMs).toLong())
+                scrubbing = false
+            },
+            enabled = durationMs > 0L,
+            modifier = Modifier.fillMaxWidth().height(30.dp),
+            colors = SliderDefaults.colors(thumbColor = Neon, activeTrackColor = Neon, inactiveTrackColor = Color(0xFF29372D))
         )
-        Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatPlaybackTime(positionMs), color = Muted, fontSize = 10.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatPlaybackTime(if (scrubbing) (scrubFraction * durationMs).toLong() else positionMs), color = Muted, fontSize = 10.sp)
             Text(formatPlaybackTime(durationMs), color = Muted, fontSize = 10.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

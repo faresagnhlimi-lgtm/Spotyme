@@ -28,6 +28,7 @@ class FloatingPlayerService : Service() {
     private var wm: WindowManager? = null
     private var panel: LinearLayout? = null
     private var title: TextView? = null
+    private var artist: TextView? = null
     private var artwork: ImageView? = null
     private var playButton: TextView? = null
     private var params: WindowManager.LayoutParams? = null
@@ -76,13 +77,19 @@ class FloatingPlayerService : Service() {
             setImageResource(android.R.drawable.ic_media_play)
         }
         panel?.addView(artwork, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(8) })
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         title = TextView(this).apply {
             text = "Spotyme  •  اختر أغنية"
-            setTextColor(Color.WHITE); textSize = 12f
+            setTextColor(Color.WHITE); textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(3), 0, dp(4), 0)
         }
-        panel?.addView(title, LinearLayout.LayoutParams(0, dp(54), 1f))
+        artist = TextView(this).apply {
+            text = "Your music"
+            setTextColor(Color.rgb(155, 177, 160)); textSize = 10f
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        labels.addView(title); labels.addView(artist)
+        panel?.addView(labels, LinearLayout.LayoutParams(0, dp(54), 1f).apply { marginEnd = dp(3) })
         addControl("⏮") { controller?.seekToPreviousMediaItem() }
         addControl("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
         addControl("⏭") { controller?.seekToNextMediaItem() }
@@ -147,6 +154,7 @@ class FloatingPlayerService : Service() {
     private fun refresh() {
         val metadata = controller?.currentMediaItem?.mediaMetadata
         title?.text = metadata?.title?.toString() ?: "Spotyme  •  اختر أغنية"
+        artist?.text = metadata?.artist?.toString() ?: "Your music"
         val artUri = metadata?.artworkUri
         if (artUri != null) artwork?.setImageURI(artUri)
         else artwork?.setImageResource(android.R.drawable.ic_media_play)
