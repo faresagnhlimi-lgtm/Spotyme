@@ -11,6 +11,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -47,6 +49,11 @@ private val Neon = Color(0xFF1ED760)
 private val Ink = Color(0xFF080D0A)
 private val Panel = Color(0xFF131C16)
 private val Muted = Color(0xFF9AA99E)
+
+@Composable
+private fun AlbumArtwork(track: Track, modifier: Modifier = Modifier, radius: Int = 12) {
+    AndroidView(modifier = modifier, factory = { context -> ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = radius * context.resources.displayMetrics.density } } }, update = { view -> view.setImageURI(track.albumArtUri); if (view.drawable == null) view.setImageResource(android.R.drawable.ic_media_play) })
+}
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -263,7 +270,7 @@ private fun SpotymeHome(
     var showSongScreen by remember { mutableStateOf(false) }
     Scaffold(containerColor = Ink, bottomBar = {
         if (selected != null && !showSongScreen) {
-            Surface(color = Panel, tonalElevation = 8.dp, shadowElevation = 12.dp) {
+            Surface(color = Color(0xF20D140F), shape = RoundedCornerShape(22.dp), tonalElevation = 8.dp, shadowElevation = 18.dp, border = androidx.compose.foundation.BorderStroke(1.dp, Neon.copy(alpha = 0.20f)) {
                 MiniPlayer(
                     selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics,
                     onOpenTrack = { showSongScreen = true },
@@ -284,10 +291,10 @@ private fun SpotymeHome(
                 Text("spoty", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Text("me", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onFloatingToggle) { Icon(Icons.Default.Widgets, "Floating player", tint = Neon) }
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh library", tint = Neon) }
+                IconButton(onClick = onFloatingToggle) { Icon(Icons.Default.PictureInPictureAlt, "Floating player", tint = Neon) }
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Sync, "Refresh library", tint = Neon) }
             }
-            Text("YOUR MUSIC, YOUR FLOW", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text("YOUR MUSIC, YOUR FLOW  ✦", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(24.dp))
             Text("Listen to", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
             Text("what moves you.", color = Neon, fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -379,7 +386,7 @@ private fun SpotymeHome(
 private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.MusicNote, null, tint = Neon, modifier = Modifier.size(25.dp))
+            AlbumArtwork(track, Modifier.fillMaxSize(), 12)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(track.title, color = if (active) Neon else Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -405,7 +412,7 @@ private fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(46.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(28.dp))
+                AlbumArtwork(track, Modifier.fillMaxSize(), 12)
             }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -413,7 +420,7 @@ private fun MiniPlayer(
             }
         }
         IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(25.dp))
+            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(27.dp))
         }
         Surface(
             onClick = onToggle, shape = CircleShape, color = Neon,
@@ -424,7 +431,7 @@ private fun MiniPlayer(
             }
         }
         IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(25.dp))
+            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(27.dp))
         }
     }
 }
@@ -454,12 +461,12 @@ private fun NowPlayingScreen(
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 18.dp)
                 .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1ED760), Color(0xFF0C3820), Color(0xFF17251B))),
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1ED760).copy(alpha = 0.22f), Color(0xFF0C3820), Color(0xFF17251B))),
                     RoundedCornerShape(28.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.GraphicEq, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(112.dp))
+            if (track.albumArtUri != null) AlbumArtwork(track, Modifier.fillMaxSize(), 28) else Icon(Icons.Default.GraphicEq, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(112.dp))
         }
         Spacer(Modifier.height(34.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
