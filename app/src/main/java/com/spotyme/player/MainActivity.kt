@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity() {
     private var tracks by mutableStateOf<List<Track>>(emptyList())
     private var selected by mutableStateOf<Track?>(null)
     private var isPlaying by mutableStateOf(false)
+    private var lyricsText by mutableStateOf("")
+    private var lyricsLoading by mutableStateOf(false)
     private var controller: MediaController? = null
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     private var restoreAttempted = false
@@ -89,7 +91,9 @@ class MainActivity : ComponentActivity() {
                     onPrevious = { controller?.seekToPreviousMediaItem() },
                     onNext = { controller?.seekToNextMediaItem() },
                     onRefresh = { loadTracks() },
-                    onFloatingToggle = ::toggleFloatingPlayer
+                    onFloatingToggle = ::toggleFloatingPlayer,
+                    lyrics = lyricsText, lyricsLoading = lyricsLoading,
+                    onLyrics = ::loadLyrics
                 )
             }
         }
@@ -113,6 +117,18 @@ class MainActivity : ComponentActivity() {
                 restorePlaybackIfReady()
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun loadLyrics(track: Track) {
+        lyricsText = ""
+        lyricsLoading = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { LyricsRepository.fetch(track) }.getOrNull()
+            }
+            lyricsText = result ?: "Lyrics are not available for this track right now."
+            lyricsLoading = false
+        }
     }
 
     private fun toggleFloatingPlayer() {
@@ -202,18 +218,26 @@ class MainActivity : ComponentActivity() {
         controller = null
         super.onDestroy()
     }
+    if (showLyrics) AlertDialog(
+        onDismissRequest = { showLyrics = false },
+        confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("Close", color = Neon) } },
+        title = { Text("Lyrics · ${track.title}") },
+        text = { Text(if (lyricsLoading) "Finding lyrics…" else lyrics, maxLines = 22, overflow = TextOverflow.Ellipsis) },
+        containerColor = Panel
+    )
 }
 
 @Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
     onPlay: (Track) -> Unit, onToggle: () -> Unit,
-    onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onFloatingToggle: () -> Unit,
+    lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var libraryView by remember { mutableStateOf("All") }
     Scaffold(containerColor = Ink, bottomBar = {
-        if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext)
+        if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics)
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -297,13 +321,15 @@ private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit) {
+private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit) {
+    var showLyrics by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(34.dp))
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        IconButton(onClick = { showLyrics = true; onLyrics(track) }) { Icon(Icons.Default.Lyrics, "Lyrics", tint = Neon) }
         IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White) }
         IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(30.dp)) }
         IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = Color.White) }
