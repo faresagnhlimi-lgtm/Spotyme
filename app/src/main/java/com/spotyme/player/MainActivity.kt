@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -259,10 +260,26 @@ private fun SpotymeHome(
     var query by remember { mutableStateOf("") }
     var libraryView by remember { mutableStateOf("All") }
     var onlineMode by remember { mutableStateOf(false) }
+    var showSongScreen by remember { mutableStateOf(false) }
     Scaffold(containerColor = Ink, bottomBar = {
-        if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics)
+        if (selected != null && !showSongScreen) {
+            Surface(color = Panel, tonalElevation = 8.dp, shadowElevation = 12.dp) {
+                MiniPlayer(
+                    selected, playing, onToggle, onPrevious, onNext, lyrics, lyricsLoading, onLyrics,
+                    onOpenTrack = { showSongScreen = true },
+                    modifier = Modifier.navigationBarsPadding().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)
+                )
+            }
+        }
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        if (showSongScreen && selected != null) {
+            NowPlayingScreen(
+                track = selected, playing = playing,
+                onBack = { showSongScreen = false }, onToggle = onToggle,
+                onPrevious = onPrevious, onNext = onNext,
+                onLyrics = { onLyrics(selected) }, lyrics = lyrics, lyricsLoading = lyricsLoading
+            )
+        } else Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("spoty", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 Text("me", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -323,7 +340,7 @@ private fun SpotymeHome(
                     }
                 } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(onlineTracks, key = { it.id }) { track ->
-                        TrackRow(track, selected?.id == track.id, onClick = { onPlayOnline(track) })
+                        TrackRow(track, selected?.id == track.id, onClick = { onPlayOnline(track); showSongScreen = true })
                     }
                 }
             } else {
@@ -349,7 +366,7 @@ private fun SpotymeHome(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp))
                         }
                         items(groupTracks, key = { it.id }) { track ->
-                            TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+                            TrackRow(track, selected?.id == track.id, onClick = { onPlay(track); showSongScreen = true })
                         }
                     }
                 }
@@ -373,24 +390,123 @@ private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit) {
-    var showLyrics by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(34.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun MiniPlayer(
+    track: Track, playing: Boolean, onToggle: () -> Unit,
+    onPrevious: () -> Unit, onNext: () -> Unit,
+    lyrics: String, lyricsLoading: Boolean, onLyrics: (Track) -> Unit,
+    onOpenTrack: () -> Unit, modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 66.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.weight(1f).clickable(onClick = onOpenTrack).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(46.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(28.dp))
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        IconButton(onClick = { showLyrics = true; onLyrics(track) }) { Icon(Icons.Default.Lyrics, "Lyrics", tint = Neon) }
-        IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White) }
-        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(30.dp)) }
-        IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = Color.White) }
+        IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(25.dp))
+        }
+        Surface(
+            onClick = onToggle, shape = CircleShape, color = Neon,
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color.Black, modifier = Modifier.size(27.dp))
+            }
+        }
+        IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(25.dp))
+        }
     }
-    if (showLyrics) AlertDialog(
-        onDismissRequest = { showLyrics = false },
-        confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("Close", color = Neon) } },
-        title = { Text("Lyrics · " + track.title) },
-        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(if (lyricsLoading) "Finding lyrics…" else lyrics) } },
-        containerColor = Panel
-    )
+}
+
+@Composable
+private fun NowPlayingScreen(
+    track: Track, playing: Boolean, onBack: () -> Unit,
+    onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
+    onLyrics: () -> Unit, lyrics: String, lyricsLoading: Boolean
+) {
+    Column(
+        Modifier.fillMaxSize().background(Ink).statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.KeyboardArrowDown, "Back", tint = Color.White, modifier = Modifier.size(30.dp)) }
+            Spacer(Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("NOW PLAYING", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text("SPOTYME", color = Neon, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onLyrics) { Icon(Icons.Default.Lyrics, "Lyrics", tint = Neon) }
+        }
+        Spacer(Modifier.weight(0.7f))
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 18.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1ED760), Color(0xFF0C3820), Color(0xFF17251B))),
+                    RoundedCornerShape(28.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.GraphicEq, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(112.dp))
+        }
+        Spacer(Modifier.height(34.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(track.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+            Icon(Icons.Default.FavoriteBorder, "Favorite", tint = Neon, modifier = Modifier.size(26.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+        LinearProgressIndicator(
+            progress = { 0f },
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = Neon, trackColor = Color(0xFF29372D)
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(" ", color = Muted, fontSize = 10.sp)
+            Text("SPOTYME PLAYER", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
+            }
+            Surface(onClick = onToggle, shape = CircleShape, color = Neon, modifier = Modifier.size(72.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Color.Black, modifier = Modifier.size(42.dp))
+                }
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(34.dp))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Surface(
+            onClick = onLyrics, color = Panel, shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Lyrics, null, tint = Neon)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Song lyrics", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(if (lyricsLoading) "Finding lyrics…" else if (lyrics.isBlank()) "Tap to discover lyrics" else "Lyrics available", color = Muted, fontSize = 11.sp)
+                }
+                Icon(Icons.Default.ChevronRight, null, tint = Muted)
+            }
+        }
+        Spacer(Modifier.weight(0.5f))
+    }
 }
