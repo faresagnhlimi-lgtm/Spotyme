@@ -111,7 +111,7 @@ req.onupgradeneeded=e=>{
  const songs=tx.objectStore('songs'),blobs=tx.objectStore('blobs');
  songs.openCursor().onsuccess=ev=>{const cursor=ev.target.result;if(!cursor)return;const item=cursor.value;if(item.blob){blobs.put({id:item.id,blob:item.blob});delete item.blob;cursor.update(item)}cursor.continue()};
 };
-req.onsuccess=e=>{db=e.target.result;db.transaction('songs').objectStore('songs').getAll().onsuccess=ev=>{tracks=ev.target.result||[];render();restoreLastTrack();autoImportDeviceMusic()}};
+req.onsuccess=e=>{db=e.target.result;db.transaction('songs').objectStore('songs').getAll().onsuccess=ev=>{tracks=ev.target.result||[];render();autoImportDeviceMusic();setTimeout(restoreLastTrack,250)}};
 req.onerror=()=>{$('content').innerHTML='<div class="empty">Library storage could not be opened. Online discovery is still available.</div>';};
 req.onblocked=()=>{$('content').innerHTML='<div class="empty">Please close other Spotyme tabs and reopen the app.</div>';};
 function save(t){if(!db)return;try{const tx=db.transaction(['songs','blobs'],'readwrite');const meta={...t};delete meta.blob;tx.objectStore('songs').put(meta);if(t.blob)tx.objectStore('blobs').put({id:t.id,blob:t.blob})}catch(e){console.warn('Spotyme could not save this track',e)}}
