@@ -17,6 +17,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import coil.ImageLoader
+import coil.request.ImageRequest
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -33,6 +35,7 @@ class FloatingPlayerService : Service() {
     private var playButton: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var controller: MediaController? = null
+    private val imageLoader by lazy { ImageLoader(this) }
     private var future: ListenableFuture<MediaController>? = null
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
@@ -156,8 +159,15 @@ class FloatingPlayerService : Service() {
         title?.text = metadata?.title?.toString() ?: "Spotyme  •  اختر أغنية"
         artist?.text = metadata?.artist?.toString() ?: "Your music"
         val artUri = metadata?.artworkUri
-        if (artUri != null) artwork?.setImageURI(artUri)
-        else artwork?.setImageResource(android.R.drawable.ic_media_play)
+        if (artUri != null) {
+            val request = ImageRequest.Builder(this)
+                .data(artUri)
+                .placeholder(android.R.drawable.ic_media_play)
+                .error(android.R.drawable.ic_media_play)
+                .target(artwork)
+                .build()
+            imageLoader.enqueue(request)
+        } else artwork?.setImageResource(android.R.drawable.ic_media_play)
         playButton?.text = if (controller?.isPlaying == true) "Ⅱ" else "▶"
     }
 
