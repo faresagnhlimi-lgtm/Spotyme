@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="spotyme"
+        android:label="Spotyme"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/AppTheme"
