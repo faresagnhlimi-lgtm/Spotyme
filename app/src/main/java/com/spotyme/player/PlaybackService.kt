@@ -91,6 +91,7 @@ class PlaybackService : MediaSessionService() {
             setTextViewText(R.id.notification_track_artist, artist)
             setTextViewText(R.id.notification_play_pause, if (player.isPlaying) "Ⅱ" else "▶")
             setImageViewResource(R.id.notification_artwork, R.drawable.ic_notification)
+            metadata.artworkUri?.let { setImageViewUri(R.id.notification_artwork, it) }
             metadata.artworkData?.let { bytes ->
                 runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()?.let {
                     setImageViewBitmap(R.id.notification_artwork, it)
