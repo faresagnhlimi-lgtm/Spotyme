@@ -102,6 +102,11 @@ public class MainActivity extends Activity {
         requestAudioLibraryPermission();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (webView != null && webPageReady) webView.post(() -> webView.evaluateJavascript("window.autoImportDeviceMusic && window.autoImportDeviceMusic()", null));
+    }
+
     private void dispatchMediaCommand(String command, long position) {
         if (webView == null) return;
         if (!webPageReady) {
