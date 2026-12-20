@@ -3,31 +3,36 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#080b10"><title>spotyme</title>
 <style>
-:root{--green:#1ed760;--bg:#080b10;--panel:#121821;--muted:#9aa4b2}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px Inter,Arial,sans-serif}
-header{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#090d13;position:sticky;top:0;z-index:2;border-bottom:1px solid #1e2732}
-.logo{font-weight:800;font-size:23px;color:var(--green);letter-spacing:-1px}header small{color:var(--muted)}
-main{padding:18px 16px 210px;max-width:900px;margin:auto}h1{font-size:27px;margin:10px 0 18px}
-.actions{display:flex;gap:9px;margin-bottom:18px;flex-wrap:wrap}
-button{border:0;cursor:pointer;font:inherit}.add{background:var(--green);color:#061008;font-weight:800;border-radius:30px;padding:12px 19px}
-.soft{background:#202a36;color:#fff;border-radius:30px;padding:11px 15px}
-.search{width:100%;background:#18212c;border:1px solid #283443;border-radius:12px;padding:13px 15px;color:#fff;margin:0 0 17px;outline:none}
-.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:17px}.tab{padding:9px 14px;background:#1a222d;border-radius:30px;color:#d9e0e8;white-space:nowrap}
-.tab.active{background:#fff;color:#10151c;font-weight:700}.track{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:10px;padding:11px 10px;border-radius:9px}
-.track:active,.track.playing{background:#1b2731}.num{color:var(--muted);text-align:center}
-.track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-.track small{color:var(--muted);display:block;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heart{background:transparent;color:var(--green);font-size:21px;padding:5px}.empty{text-align:center;color:var(--muted);padding:40px 10px}
-.lyrics{margin:16px 0;padding:16px;background:#111923;border:1px solid #273342;border-radius:14px;max-height:210px;overflow:auto;text-align:center}
-.lyrics h3{margin:0 0 10px;color:var(--green)}.lyric-line{padding:6px;color:#9aa4b2;font-size:14px}.lyric-line.active{color:#fff;font-size:18px;font-weight:800}
-.player{position:fixed;bottom:0;left:0;right:0;background:#111820;border-top:1px solid #293340;padding:12px 15px calc(12px + env(safe-area-inset-bottom));z-index:3}
-.now{display:flex;align-items:center;gap:12px;margin-bottom:10px}.cover{width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#1ed760,#182c39);display:grid;place-items:center;font-size:22px;flex:none}
-.meta{min-width:0;flex:1}.meta b,.meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta small{color:var(--muted);margin-top:4px}
-.controls{display:flex;justify-content:center;align-items:center;gap:28px}.ctrl{background:transparent;color:#e7edf5;font-size:22px;padding:4px}
-.play{width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font-size:18px;font-weight:900}
-.progress{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11px;margin-top:8px}
-input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1}
-.library-tools{display:flex;gap:8px;flex-wrap:wrap}.playlist{padding:13px;background:#17212b;border-radius:10px;margin:8px 0;display:flex;justify-content:space-between}
+:root{--green:#1ed760;--bg:#080d0a;--panel:#111a14;--muted:#91a096;--line:#203127}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#173b25 0,#080d0a 55%);color:#f5fff7;font:15px Inter,Arial,sans-serif;letter-spacing:.1px}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:rgba(7,15,10,.94);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
+.logo{font-weight:850;font-size:24px;color:var(--green);letter-spacing:-1.2px}header small{color:var(--muted);font-size:10px;letter-spacing:1.8px;font-weight:700}
+main{padding:22px 17px 225px;max-width:900px;margin:auto}h1{font-size:29px;letter-spacing:-.8px;margin:12px 0 22px}
+.actions{display:flex;gap:9px;margin-bottom:20px;flex-wrap:wrap}
+button{border:0;cursor:pointer;font:inherit;transition:transform .16s ease,background .16s ease,opacity .16s ease}button:active{transform:scale(.96)}
+.add{background:linear-gradient(135deg,#39f477,#16c653);color:#061008;font-weight:800;border-radius:14px;padding:13px 18px;box-shadow:0 7px 22px #1ed76022}
+.soft{background:#17241b;color:#e7f5ea;border:1px solid #2b4031;border-radius:14px;padding:12px 14px}
+.search{width:100%;background:#111b14;border:1px solid #263a2b;border-radius:14px;padding:15px;color:#fff;margin:0 0 19px;outline:none}
+.search:focus{border-color:#1ed760;box-shadow:0 0 0 3px #1ed7601c}
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:18px;scrollbar-width:none}.tab{padding:10px 16px;background:#142019;border:1px solid #26382b;border-radius:30px;color:#c9d8cd;white-space:nowrap}
+.tab.active{background:var(--green);border-color:var(--green);color:#061008;font-weight:800}
+.track{display:grid;grid-template-columns:38px 1fr 42px;align-items:center;gap:12px;padding:13px 11px;border-radius:13px;border:1px solid transparent}
+.track:active,.track.playing{background:#14251a;border-color:#25452e}.num{color:#718579;text-align:center;font-variant-numeric:tabular-nums}
+.track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
+.track small{color:var(--muted);display:block;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.heart{background:transparent;color:var(--green);font-size:22px;padding:7px}.empty{text-align:center;color:var(--muted);padding:42px 10px}
+.lyrics{margin:19px 0;padding:18px;background:#101a13;border:1px solid #263b2c;border-radius:18px;max-height:230px;overflow:auto;text-align:center}
+.lyrics h3{margin:0 0 12px;color:var(--green)}.lyric-line{padding:7px;color:#829388;font-size:14px;transition:all .2s}.lyric-line.active{color:#fff;font-size:19px;font-weight:800;text-shadow:0 0 18px #1ed76055}
+.player{position:fixed;bottom:0;left:0;right:0;background:rgba(12,20,14,.97);border-top:1px solid #294331;padding:13px 17px calc(13px + env(safe-area-inset-bottom));z-index:3;backdrop-filter:blur(18px);box-shadow:0 -12px 35px #0008}
+.now{display:flex;align-items:center;gap:13px;margin-bottom:12px}.cover{width:52px;height:52px;border-radius:13px;background:linear-gradient(145deg,#35f477,#0e4825 75%);display:grid;place-items:center;font-size:24px;flex:none;box-shadow:0 5px 18px #1ed76025}
+.meta{min-width:0;flex:1}.meta b,.meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta b{font-size:14px}.meta small{color:var(--muted);margin-top:5px;font-size:12px}
+.controls{display:flex;justify-content:center;align-items:center;gap:25px}.ctrl{background:transparent;color:#d8e7dc;font-size:21px;padding:8px;border-radius:50%;min-width:38px;min-height:38px}
+.ctrl:focus-visible,.soft:focus-visible,.add:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.play{width:48px;height:48px;border-radius:50%;background:var(--green);color:#061008;font-size:19px;font-weight:900;box-shadow:0 4px 18px #1ed76038}
+.progress{display:flex;align-items:center;gap:10px;color:#91a096;font-size:11px;margin-top:9px;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
+.library-tools{display:flex;gap:8px;flex-wrap:wrap}.playlist{padding:15px;background:#142019;border:1px solid #26382b;border-radius:14px;margin:9px 0;display:flex;justify-content:space-between}
+@media(min-width:700px){main{padding-top:30px}.track{grid-template-columns:48px 1fr 48px;padding:15px}.player{padding-left:max(20px,calc((100vw - 860px)/2));padding-right:max(20px,calc((100vw - 860px)/2))}}
 @media(min-width:700px){main{padding-top:28px}.track{grid-template-columns:50px 1fr 50px;padding:13px}}
 </style></head><body>
 <header><div class="logo">♫ spotyme</div><small>YOUR MUSIC</small></header>
@@ -97,6 +102,6 @@ audio.onpause=()=>{ $('play').textContent='▶';nativeUpdate(true)};
 audio.onloadedmetadata=()=>{$('duration').textContent=fmt(audio.duration);if(current>=0){tracks[current].duration=audio.duration;save(tracks[current]);render()}nativeUpdate(true)};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=$('seek').value/100*audio.duration};
 audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(repeat===1){audio.currentTime=0;audio.play()}else step(1)};
-window.spotymeNativeCommand=function(command){if(command==='play')$('play').click();else if(command==='pause'){audio.pause();$('play').textContent='▶'}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='seek'&&window.__spotymeSeek!==undefined)audio.currentTime=window.__spotymeSeek};
+window.spotymeNativeCommand=function(command,position){if(command==='play')$('play').click();else if(command==='pause'){audio.pause();$('play').textContent='▶';nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
 render();
 </script></body></html>
