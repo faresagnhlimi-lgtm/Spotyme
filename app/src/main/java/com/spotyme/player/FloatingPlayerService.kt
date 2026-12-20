@@ -75,7 +75,7 @@ class FloatingPlayerService : Service() {
             clipToOutline = true
             setImageResource(android.R.drawable.ic_media_play)
         }
-        panel?.addView(artwork, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(9) })
+        panel?.addView(artwork, LinearLayout.LayoutParams(dp(50), dp(50)).apply { marginEnd = dp(9) })
         title = TextView(this).apply {
             text = "Spotyme  •  اختر أغنية"
             setTextColor(Color.WHITE); textSize = 12f
@@ -91,7 +91,7 @@ class FloatingPlayerService : Service() {
             stopSelf()
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        params = WindowManager.LayoutParams(dp(366), dp(74), type,
+        params = WindowManager.LayoutParams(dp(350), dp(70), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150)
