@@ -207,7 +207,7 @@ async function restoreLastTrack(){
  try{const last=readStore('spotyme-last-track',null);if(!last)return;const i=tracks.findIndex(t=>t.id===last.id);if(i<0)return;current=i;restoredPosition=Math.max(0,Number(last.position)||0);const t=tracks[i];$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist||'Unknown artist';setPlayState(false);$('likeCurrent').classList.toggle('liked',liked.has(t.id));render()}catch(e){console.warn('Restore failed',e)}
 }
 function autoImportDeviceMusic(){
- try{if(!window.SpotymeAndroid||!SpotymeAndroid.hasAudioPermission||!SpotymeAndroid.hasAudioPermission())return;const found=JSON.parse(SpotymeAndroid.getDeviceAudioLibrary()||'[]');let changed=false;found.forEach(t=>{if(t&&t.uri&&!tracks.some(x=>x.id===t.id)){tracks.push(t);changed=true}});if(changed){tracks.sort((a,b)=>(a.name||'').localeCompare(b.name||''));render()}}catch(e){console.warn('Auto scan failed',e)}
+ try{if(!window.SpotymeAndroid||!SpotymeAndroid.hasAudioPermission||!SpotymeAndroid.hasAudioPermission())return;const found=JSON.parse(SpotymeAndroid.getDeviceAudioLibrary()||'[]');let changed=false;found.forEach(t=>{if(t&&t.uri&&!tracks.some(x=>x.id===t.id)){tracks.push(t);changed=true}});if(changed){tracks.sort((a,b)=>(a.name||'').localeCompare(b.name||''));render();restoreLastTrack()}}catch(e){console.warn('Auto scan failed',e)}
 }
 
 render();
