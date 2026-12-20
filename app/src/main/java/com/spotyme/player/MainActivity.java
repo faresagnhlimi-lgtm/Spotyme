@@ -1,19 +1,36 @@
 package com.spotyme.player;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private static final int PICK_AUDIO = 41;
+    private static final int REQUEST_OVERLAY = 42;
+
+    private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            String command = intent.getStringExtra("command");
+            if (webView != null && command != null) {
+                webView.evaluateJavascript("window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "')", null);
+            }
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -29,7 +46,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
-
+        webView.addJavascriptInterface(new SpotymeBridge(), "SpotymeAndroid");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(
@@ -38,29 +55,70 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("audio/*");
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "text/plain", "application/octet-stream"});
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 startActivityForResult(intent, PICK_AUDIO);
                 return true;
             }
         });
+        IntentFilter filter = new IntentFilter(SpotymeMediaService.ACTION_MEDIA_CONTROL);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(mediaReceiver, filter);
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private class SpotymeBridge {
+        @JavascriptInterface public void updatePlayer(String title, String artist, boolean playing, long duration, long position) {
+            Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
+            i.setAction(SpotymeMediaService.ACTION_UPDATE);
+            i.putExtra("title", title);
+            i.putExtra("artist", artist);
+            i.putExtra("playing", playing);
+            i.putExtra("duration", duration);
+            i.putExtra("position", position);
+            startForegroundService(i);
+        }
+
+        @JavascriptInterface public void showFloating() {
+            runOnUiThread(() -> {
+                if (!Settings.canDrawOverlays(MainActivity.this)) {
+                    Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivityForResult(i, REQUEST_OVERLAY);
+                    Toast.makeText(MainActivity.this, "Allow spotyme to display over other apps", Toast.LENGTH_LONG).show();
+                } else {
+                    Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
+                    i.setAction(SpotymeMediaService.ACTION_SHOW_OVERLAY);
+                    startService(i);
+                }
+            });
+        }
+
+        @JavascriptInterface public void hideFloating() {
+            Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
+            i.setAction(SpotymeMediaService.ACTION_HIDE_OVERLAY);
+            startService(i);
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_OVERLAY) {
+            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
+                Intent i = new Intent(this, SpotymeMediaService.class);
+                i.setAction(SpotymeMediaService.ACTION_SHOW_OVERLAY);
+                startService(i);
+            }
+        }
         if (requestCode == PICK_AUDIO && fileCallback != null) {
             Uri[] results = null;
             if (resultCode == Activity.RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
                     int count = data.getClipData().getItemCount();
                     results = new Uri[count];
-                    for (int i = 0; i < count; i++) {
-                        results[i] = data.getClipData().getItemAt(i).getUri();
-                    }
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
-                }
+                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) results = new Uri[]{data.getData()};
             }
             fileCallback.onReceiveValue(results);
             fileCallback = null;
@@ -73,6 +131,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        try { unregisterReceiver(mediaReceiver); } catch (Exception ignored) {}
         if (webView != null) webView.destroy();
         super.onDestroy();
     }
