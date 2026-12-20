@@ -329,20 +329,26 @@ private fun SpotymeHome(
                     it.title.contains(query, true) || it.artist.contains(query, true) ||
                         it.album.contains(query, true) || it.folder.contains(query, true)
                 }
-                val filtered = when (libraryView) {
-                    "Recent" -> matching.sortedByDescending { it.dateAdded }
-                    "Artists" -> matching.sortedBy { it.artist.lowercase() }
-                    "Albums" -> matching.sortedBy { it.album.lowercase() }
-                    "Folders" -> matching.sortedBy { it.folder.lowercase() }
-                    else -> matching
+                val groups: List<Pair<String, List<Track>>> = when (libraryView) {
+                    "Recent" -> listOf("Recently added" to matching.sortedByDescending { it.dateAdded })
+                    "Artists" -> matching.groupBy { it.artist.ifBlank { "Unknown artist" } }.toSortedMap().toList()
+                    "Albums" -> matching.groupBy { it.album.ifBlank { "Unknown album" } }.toSortedMap().toList()
+                    "Folders" -> matching.groupBy { it.folder.ifBlank { "Music" } }.toSortedMap().toList()
+                    else -> listOf("All songs" to matching)
                 }
-                if (filtered.isEmpty()) {
+                if (matching.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (tracks.isEmpty()) "Your music will appear here after permission is granted." else "No matching tracks", color = Muted)
                     }
                 } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(filtered, key = { it.id }) { track ->
-                        TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+                    groups.forEach { (groupName, groupTracks) ->
+                        item(key = "section:" + groupName) {
+                            Text(groupName, color = Neon, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp))
+                        }
+                        items(groupTracks, key = { it.id }) { track ->
+                            TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+                        }
                     }
                 }
             }
