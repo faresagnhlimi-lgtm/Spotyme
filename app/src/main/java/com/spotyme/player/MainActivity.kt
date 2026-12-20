@@ -34,6 +34,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Neon = Color(0xFF1ED760)
 private val Ink = Color(0xFF080D0A)
@@ -110,8 +111,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadTracks() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val loaded = runCatching { MusicLibrary.read(this@MainActivity) }.getOrDefault(emptyList())
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { MusicLibrary.read(this@MainActivity) }.getOrDefault(emptyList())
+            }
             tracks = loaded
             if (selected == null) selected = loaded.firstOrNull()
             restorePlaybackIfReady()
