@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b10"><title>spotyme</title>
+<style>
+:root{--green:#1ed760;--bg:#080b10;--panel:#121821;--muted:#9aa4b2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px Inter,Arial,sans-serif}
+header{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#090d13;position:sticky;top:0;z-index:2;border-bottom:1px solid #1e2732}
+.logo{font-weight:800;font-size:23px;color:var(--green);letter-spacing:-1px}header small{color:var(--muted)}
+main{padding:18px 16px 190px;max-width:900px;margin:auto}h1{font-size:27px;margin:10px 0 18px}
+.actions{display:flex;gap:10px;margin-bottom:18px}
+button{border:0;cursor:pointer;font:inherit}.add{background:var(--green);color:#061008;font-weight:800;border-radius:30px;padding:12px 19px}
+.soft{background:#202a36;color:#fff;border-radius:30px;padding:11px 15px}
+.search{width:100%;background:#18212c;border:1px solid #283443;border-radius:12px;padding:13px 15px;color:#fff;margin:0 0 17px;outline:none}
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:17px}.tab{padding:9px 14px;background:#1a222d;border-radius:30px;color:#d9e0e8;white-space:nowrap}
+.tab.active{background:#fff;color:#10151c;font-weight:700}.section-title{font-weight:800;font-size:19px;margin:18px 0 10px}
+.track{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:10px;padding:11px 10px;border-radius:9px}
+.track:active,.track.playing{background:#1b2731}.num{color:var(--muted);text-align:center}
+.track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.track small{color:var(--muted);display:block;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heart{background:transparent;color:var(--green);font-size:21px;padding:5px}.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.player{position:fixed;bottom:0;left:0;right:0;background:#111820;border-top:1px solid #293340;padding:12px 15px calc(12px + env(safe-area-inset-bottom));z-index:3}
+.now{display:flex;align-items:center;gap:12px;margin-bottom:10px}.cover{width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#1ed760,#182c39);display:grid;place-items:center;font-size:22px;flex:none}
+.meta{min-width:0;flex:1}.meta b,.meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta small{color:var(--muted);margin-top:4px}
+.controls{display:flex;justify-content:center;align-items:center;gap:28px}.ctrl{background:transparent;color:#e7edf5;font-size:22px;padding:4px}
+.play{width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font-size:18px;font-weight:900}
+.progress{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11px;margin-top:8px}
+input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1}
+.library-tools{display:flex;gap:8px;flex-wrap:wrap}.playlist{padding:13px;background:#17212b;border-radius:10px;margin:8px 0;display:flex;justify-content:space-between}
+@media(min-width:700px){main{padding-top:28px}.track{grid-template-columns:50px 1fr 50px;padding:13px}}
+</style></head><body>
+<header><div class="logo">♫ spotyme</div><small>YOUR MUSIC</small></header>
+<main>
+<h1>Your Music</h1>
+<div class="actions"><button class="add" id="addBtn">＋ Add music</button><button class="soft" id="newList">＋ Playlist</button><input id="files" type="file" accept="audio/*" multiple hidden></div>
+<input class="search" id="search" placeholder="Search songs or artists…">
+<div class="tabs"><button class="tab active" data-view="all">All songs</button><button class="tab" data-view="liked">♥ Liked</button><button class="tab" data-view="lists">Playlists</button></div>
+<div id="content"><div class="empty">Add music from your phone to get started.</div></div>
+</main>
+<section class="player">
+<div class="now"><div class="cover">♫</div><div class="meta"><b id="songTitle">No song playing</b><small id="songArtist">Choose a song</small></div><button class="heart" id="likeCurrent">♡</button></div>
+<div class="controls"><button class="ctrl" id="shuffle" title="Shuffle">⤨</button><button class="ctrl" id="prev">⏮</button><button class="play" id="play">▶</button><button class="ctrl" id="next">⏭</button><button class="ctrl" id="repeat" title="Repeat">↻</button></div>
+<div class="progress"><span id="current">0:00</span><input id="seek" type="range" min="0" max="100" value="0"><span id="duration">0:00</span></div>
+</section>
+<audio id="audio"></audio>
+<script>
+const $=id=>document.getElementById(id),audio=$('audio');
+let tracks=[],current=-1,view='all',liked=new Set(),playlists={},repeat=0,shuffle=false,db;
+const req=indexedDB.open('spotyme-library',1);
+req.onupgradeneeded=e=>e.target.result.createObjectStore('songs',{keyPath:'id'});
+req.onsuccess=e=>{db=e.target.result;db.transaction('songs').objectStore('songs').getAll().onsuccess=ev=>{tracks=ev.target.result||[];render()}};
+req.onerror=()=>{$('content').innerHTML='<div class="empty">Storage is unavailable in this browser.</div>'};
+function save(t){if(db)db.transaction('songs','readwrite').objectStore('songs').put(t)}
+function fmt(s){if(!isFinite(s))return'0:00';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('addBtn').onclick=()=>$('files').click();
+$('files').onchange=async e=>{for(const f of e.target.files){const id=Date.now()+'-'+Math.random();const t={id,name:f.name.replace(/\.[^.]+$/,''),artist:'Local file',blob:f,duration:0};tracks.push(t);save(t)}render();e.target.value=''};
+function visible(){let list=tracks;if(view==='liked')list=list.filter(t=>liked.has(t.id));if(view.startsWith('list:'))list=(playlists[view.slice(5)]||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);let q=$('search').value.toLowerCase();return list.filter(t=>(t.name+' '+t.artist).toLowerCase().includes(q))}
+function render(){let c=$('content');if(view==='lists'){c.innerHTML='<div class="library-tools"><button class="add" id="createList">Create playlist</button></div>'+Object.keys(playlists).map(n=>'<div class="playlist" data-list="'+safe(n)+'">'+safe(n)+' <span>'+playlists[n].length+' songs</span></div>').join('');$('createList').onclick=createList;c.querySelectorAll('[data-list]').forEach(el=>el.onclick=()=>{view='list:'+el.dataset.list;renderTabs();render()});return}
+let list=visible();if(!list.length){c.innerHTML='<div class="empty">No songs here yet. Add music to your library.</div>';return}
+c.innerHTML=list.map((t,i)=>'<div class="track '+(tracks.indexOf(t)===current?'playing':'')+'" data-id="'+safe(t.id)+'"><div class="num">'+(i+1)+'</div><div><strong>'+safe(t.name)+'</strong><small>'+safe(t.artist)+' · '+fmt(t.duration)+'</small></div><button class="heart" data-like="'+safe(t.id)+'">'+(liked.has(t.id)?'♥':'♡')+'</button></div>').join('');
+c.querySelectorAll('.track').forEach(el=>el.onclick=ev=>{if(ev.target.closest('[data-like]'))return;play(tracks.findIndex(t=>t.id===el.dataset.id))});
+c.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let id=b.dataset.like;liked.has(id)?liked.delete(id):liked.add(id);render()})}
+function renderTabs(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view))}
+function createList(){let n=prompt('Playlist name');if(n){playlists[n]=playlists[n]||[];view='lists';renderTabs();render()}}
+$('newList').onclick=createList;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.view;renderTabs();render()});
+$('search').oninput=render;
+function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];audio.src=URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;$('play').textContent='Ⅱ';$('likeCurrent').textContent=liked.has(t.id)?'♥':'♡';render()}
+$('play').onclick=()=>{if(current<0){if(tracks.length)play(0)}else if(audio.paused){audio.play();$('play').textContent='Ⅱ'}else{audio.pause();$('play').textContent='▶'}};
+function step(dir){if(!tracks.length)return;let i=current;if(shuffle&&tracks.length>1){do{i=Math.floor(Math.random()*tracks.length)}while(i===current)}else i=(current+dir+tracks.length)%tracks.length;play(i)}
+$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
+$('shuffle').onclick=()=>{shuffle=!shuffle;$('shuffle').style.color=shuffle?'#1ed760':''};
+$('repeat').onclick=()=>{repeat=(repeat+1)%3;$('repeat').textContent=repeat===2?'↻¹':'↻';$('repeat').style.color=repeat?'#1ed760':''};
+$('likeCurrent').onclick=()=>{if(current<0)return;let id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);$('likeCurrent').textContent=liked.has(id)?'♥':'♡';render()};
+audio.ontimeupdate=()=>{$('current').textContent=fmt(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0};
+audio.onloadedmetadata=()=>{$('duration').textContent=fmt(audio.duration);if(current>=0){tracks[current].duration=audio.duration;save(tracks[current]);render()}};
+$('seek').oninput=()=>{if(audio.duration)audio.currentTime=$('seek').value/100*audio.duration};
+audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(repeat===1){audio.currentTime=0;audio.play()}else step(1)};
+render();
+</script></body></html>
