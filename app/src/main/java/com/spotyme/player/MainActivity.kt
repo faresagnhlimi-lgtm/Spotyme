@@ -1,0 +1,147 @@
+package com.spotyme.player
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
+private val Neon = Color(0xFF1ED760)
+private val Ink = Color(0xFF080D0A)
+private val Panel = Color(0xFF131C16)
+private val Muted = Color(0xFF9AA99E)
+
+class MainActivity : ComponentActivity() {
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) loadTracks()
+    }
+    private var tracks by mutableStateOf<List<Track>>(emptyList())
+    private var selected by mutableStateOf<Track?>(null)
+    private var isPlaying by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(8,13,10)
+        window.navigationBarColor = android.graphics.Color.rgb(8,13,10)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = Neon, background = Ink, surface = Panel,
+                onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White
+            )) {
+                SpotymeHome(tracks, selected, isPlaying,
+                    onPlay = { track -> selected = track; isPlaying = true },
+                    onToggle = { isPlaying = !isPlaying },
+                    onRefresh = { loadTracks() })
+            }
+        }
+        val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED) loadTracks()
+        else permission.launch(p)
+    }
+
+    private fun loadTracks() {
+        lifecycleScope.launch {
+            tracks = MusicLibrary.read(this@MainActivity)
+            if (selected == null) selected = tracks.firstOrNull()
+        }
+    }
+}
+
+@Composable
+private fun SpotymeHome(
+    tracks: List<Track>, selected: Track?, playing: Boolean,
+    onPlay: (Track) -> Unit, onToggle: () -> Unit, onRefresh: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    Scaffold(containerColor = Ink, bottomBar = {
+        if (selected != null) MiniPlayer(selected, playing, onToggle)
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("spoty", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Text("me", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh library", tint = Neon) }
+            }
+            Text("YOUR MUSIC, YOUR FLOW", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(24.dp))
+            Text("Listen to", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("what moves you.", color = Neon, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
+            OutlinedTextField(value = query, onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("Search your library", color = Muted) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = Neon) },
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Neon, unfocusedBorderColor = Color(0xFF344238),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                ))
+            Spacer(Modifier.height(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Your library", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("${tracks.size} TRACKS", color = Muted, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            val filtered = tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) }
+            if (filtered.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(if (tracks.isEmpty()) "Your music will appear here after permission is granted." else "No matching tracks", color = Muted)
+                }
+            } else LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(filtered, key = { it.id }) { track ->
+                    TrackRow(track, selected?.id == track.id, onClick = { onPlay(track) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).background(Color(0xFF1B3423), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MusicNote, null, tint = Neon, modifier = Modifier.size(25.dp))
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(track.title, color = if (active) Neon else Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (active) Icon(Icons.Default.GraphicEq, null, tint = Neon)
+    }
+}
+
+@Composable
+private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(38.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = Muted, fontSize = 11.sp)
+        }
+        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(32.dp)) }
+    }
+}
