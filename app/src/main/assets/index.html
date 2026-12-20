@@ -39,6 +39,40 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 @media(min-width:700px){main{padding-top:30px}.track{grid-template-columns:48px 1fr 48px;padding:15px}.player{padding-left:max(20px,calc((100vw - 860px)/2));padding-right:max(20px,calc((100vw - 860px)/2))}}
 @media(min-width:700px){main{padding-top:28px}.track{grid-template-columns:50px 1fr 50px;padding:13px}}
 .splash{position:fixed;inset:0;padding-top:36px;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#173b25 0,#080d0a 62%);transition:opacity .55s ease,visibility .55s ease}.splash.hide{opacity:0;visibility:hidden}.splash-mark{width:92px;height:92px;border-radius:29px;display:grid;place-items:center;background:linear-gradient(145deg,#49f783,#0d4a25);color:#06200e;font-size:54px;box-shadow:0 12px 42px #1ed76045;margin-bottom:24px}.splash-name{font-size:clamp(34px,10vw,44px);font-weight:900;letter-spacing:-2px;color:#f5fff7}.splash-name span{color:#1ed760}.splash-tagline{margin-top:11px;color:#a9c5af;font-size:11px;font-weight:800;letter-spacing:3px}.splash-loader{width:54px;height:3px;border-radius:5px;background:#1c3021;overflow:hidden;margin-top:34px}.splash-loader:after{content:"";display:block;width:45%;height:100%;background:#1ed760;border-radius:5px;animation:loadbar .9s ease-in-out infinite alternate}@keyframes loadbar{to{transform:translateX(125%)}}
+
+/* Spotyme premium visual refresh */
+:root{--green:#39f477;--bg:#070b09;--panel:#101914;--muted:#9aada0;--line:#263b2d}
+body{background:radial-gradient(ellipse at 50% -18%,#1a492b 0,#0a110c 38%,#070b09 75%);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0}
+header{background:rgba(7,13,9,.82);border-bottom-color:#294333;box-shadow:0 8px 30px #0002}
+.logo{letter-spacing:-1.5px;text-shadow:0 0 22px #39f47735}
+main{padding-top:30px}
+h1{font-size:clamp(30px,8vw,38px);font-weight:850;letter-spacing:-1.4px;margin:20px 0 24px}
+.actions{gap:10px}
+.add{background:linear-gradient(135deg,#66ff9a,#20d96a);box-shadow:0 8px 26px #1ed76025;border-radius:15px}
+.soft,.search,.online-search,.lyrics,.track,.playlist{border-radius:17px}
+.soft{background:linear-gradient(145deg,#17271c,#111b14);border-color:#304a37}
+.search{background:#111b14;border-color:#2b4432;padding:16px 17px}
+.online-search{background:linear-gradient(145deg,#172d1e,#0d1710);border-color:#31563a;box-shadow:0 12px 34px #0002;padding:17px}
+.online-head b{font-size:15px}
+.online-head span{background:#1ed76018;padding:6px 8px;border-radius:20px}
+.online-result{background:#1b2b20;border-color:#2c4733;padding:10px}
+.online-result img{width:48px;height:48px;border-radius:12px}
+.tabs{padding:4px 0 8px}
+.tab{background:#121e16;border-color:#293d2e;padding:11px 18px}
+.tab.active{box-shadow:0 5px 18px #1ed7602a}
+.track{padding:14px 12px;margin:5px 0;background:#0d1510;border-color:#1b2a20}
+.track.playing{background:linear-gradient(100deg,#163320,#102016);border-color:#2e6540;box-shadow:inset 3px 0 #39f477}
+.num{font-size:12px}
+.heart{background:#17251b;border-color:#304936}
+.lyrics{background:linear-gradient(145deg,#14251a,#0d1510);border-color:#2a4431;max-height:270px}
+.player{background:rgba(8,15,10,.94);border-top:1px solid #34513a;box-shadow:0 -16px 45px #0009;padding-top:15px}
+.cover{background:linear-gradient(145deg,#5aff91,#0a5429);box-shadow:0 6px 24px #1ed76035}
+.ctrl{background:#17251b;border-color:#2d4633}
+.play{background:linear-gradient(145deg,#65ff9c,#1cc85d);box-shadow:0 6px 25px #1ed76055}
+.speed{font-size:12px;min-width:42px;padding:7px}
+.empty{padding:48px 16px;line-height:1.6}
+button:disabled{opacity:.55;cursor:wait}
+@media(min-width:700px){main{padding-top:38px}.online-search{padding:22px}.player{padding-top:18px}}
 </style></head><body>
 <div class="splash" id="splash"><div class="splash-mark">♫</div><div class="splash-name">spoty<span>me</span></div><div class="splash-tagline">THE BEST CHOICE</div><div class="splash-loader"></div></div>
 <header><div class="logo">♫ spotyme</div><small>YOUR MUSIC</small></header>
@@ -60,15 +94,16 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 </main>
 <section class="player">
 <div class="now"><div class="cover">♫</div><div class="meta"><b id="songTitle">No song playing</b><small id="songArtist">Choose a song</small></div><button class="heart" id="likeCurrent" aria-label="Toggle favorite"><span aria-hidden="true"></span></button></div>
-<div class="controls"><button class="ctrl" id="shuffle" title="Shuffle">⤨</button><button class="ctrl" id="prev">⏮</button><button class="play" id="play">▶</button><button class="ctrl" id="next">⏭</button><button class="ctrl" id="repeat" title="Repeat">↻</button></div>
+<div class="controls"><button class="ctrl" id="shuffle" title="Shuffle">⤨</button><button class="ctrl" id="prev">⏮</button><button class="play" id="play">▶</button><button class="ctrl" id="next">⏭</button><button class="ctrl" id="repeat" title="Repeat off">↻</button><button class="ctrl speed" id="speed" title="Playback speed">1×</button></div>
 <div class="progress"><span id="current">0:00</span><input id="seek" type="range" min="0" max="100" value="0"><span id="duration">0:00</span></div>
 </section>
 <audio id="audio"></audio>
 <script>
 const $=id=>document.getElementById(id),audio=$('audio');
-let tracks=[],current=-1,view='all',activeLyric=-1,liked=new Set(JSON.parse(localStorage.getItem('spotyme-liked')||'[]')),playlists=JSON.parse(localStorage.getItem('spotyme-playlists')||'{}'),repeat=0,shuffle=false,db,lyrics={},nativeLast=0;
-try{lyrics=JSON.parse(localStorage.getItem('spotyme-lyrics')||'{}')}catch(e){}
-const req=indexedDB.open('spotyme-library',2);
+function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||'null');return value===null?fallback:value}catch(e){return fallback}}
+let tracks=[],current=-1,view='all',activeLyric=-1,liked=new Set(readStore('spotyme-liked',[])),playlists=readStore('spotyme-playlists',{}),repeat=0,shuffle=false,db=null,lyrics=readStore('spotyme-lyrics',{}),nativeLast=0,playbackRate=1;
+let req=null;
+try{if(!window.indexedDB)throw new Error('IndexedDB unavailable');req=indexedDB.open('spotyme-library',3)}catch(e){$('content').innerHTML='<div class="empty">Your browser storage is unavailable. You can still discover online music.</div>';}
 req.onupgradeneeded=e=>{
  const d=e.target.result,tx=e.target.transaction;
  if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'id'});
@@ -77,9 +112,10 @@ req.onupgradeneeded=e=>{
  songs.openCursor().onsuccess=ev=>{const cursor=ev.target.result;if(!cursor)return;const item=cursor.value;if(item.blob){blobs.put({id:item.id,blob:item.blob});delete item.blob;cursor.update(item)}cursor.continue()};
 };
 req.onsuccess=e=>{db=e.target.result;db.transaction('songs').objectStore('songs').getAll().onsuccess=ev=>{tracks=ev.target.result||[];render()}};
-req.onerror=()=>{$('content').innerHTML='<div class="empty">Storage is unavailable in this browser.</div>'};
-function save(t){if(!db)return;const tx=db.transaction(['songs','blobs'],'readwrite');const meta={...t};delete meta.blob;tx.objectStore('songs').put(meta);if(t.blob)tx.objectStore('blobs').put({id:t.id,blob:t.blob})}
-function persist(){localStorage.setItem('spotyme-liked',JSON.stringify([...liked]));localStorage.setItem('spotyme-playlists',JSON.stringify(playlists));localStorage.setItem('spotyme-lyrics',JSON.stringify(lyrics))}
+req.onerror=()=>{$('content').innerHTML='<div class="empty">Library storage could not be opened. Online discovery is still available.</div>';};
+req.onblocked=()=>{$('content').innerHTML='<div class="empty">Please close other Spotyme tabs and reopen the app.</div>';};
+function save(t){if(!db)return;try{const tx=db.transaction(['songs','blobs'],'readwrite');const meta={...t};delete meta.blob;tx.objectStore('songs').put(meta);if(t.blob)tx.objectStore('blobs').put({id:t.id,blob:t.blob})}catch(e){console.warn('Spotyme could not save this track',e)}}
+function persist(){try{localStorage.setItem('spotyme-liked',JSON.stringify([...liked]));localStorage.setItem('spotyme-playlists',JSON.stringify(playlists));localStorage.setItem('spotyme-lyrics',JSON.stringify(lyrics))}catch(e){console.warn('Spotyme storage is full',e)}}
 function fmt(s){if(!isFinite(s))return'0:00';return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function nativeUpdate(force=false){if(!window.SpotymeAndroid||current<0)return;let now=Date.now();if(!force&&now-nativeLast<2500)return;nativeLast=now;let t=tracks[current];try{SpotymeAndroid.updatePlayer(t.name||'spotyme',t.artist||'',!audio.paused,Math.floor((audio.duration||0)*1000),Math.floor((audio.currentTime||0)*1000),liked.has(t.id))}catch(e){}}
@@ -147,7 +183,7 @@ $('play').onclick=()=>{if(current<0){if(tracks.length)play(0)}else if(audio.paus
 function step(dir){if(!tracks.length)return;let i=current;if(shuffle&&tracks.length>1){do{i=Math.floor(Math.random()*tracks.length)}while(i===current)}else i=(current+dir+tracks.length)%tracks.length;play(i)}
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
 $('shuffle').onclick=()=>{shuffle=!shuffle;$('shuffle').style.color=shuffle?'#1ed760':''};
-$('repeat').onclick=()=>{repeat=(repeat+1)%3;$('repeat').textContent=repeat===2?'↻¹':'↻';$('repeat').style.color=repeat?'#1ed760':''};
+$('repeat').onclick=()=>{repeat=(repeat+1)%3;$('repeat').textContent=repeat===2?'↻¹':'↻';$('repeat').style.color=repeat?'#1ed760':'';$('repeat').title=repeat===0?'Repeat off':repeat===1?'Repeat queue':'Repeat current song'};
 $('likeCurrent').onclick=()=>{if(current<0)return;let id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').classList.toggle('liked',liked.has(id));render();nativeUpdate(true)};
 function parseLrc(text){let out=[];for(const line of text.split(/\r?\n/)){let m=line.match(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/);if(m){let frac=(m[3]||'0').padEnd(3,'0');out.push({time:Number(m[1])*60+Number(m[2])+Number(frac)/1000,text:m[4].trim()})}}return out.sort((a,b)=>a.time-b.time)}
 function renderLyrics(){
@@ -163,7 +199,8 @@ audio.onplay=()=>{ setPlayState(true);nativeUpdate(true)};
 audio.onpause=()=>{ setPlayState(false);nativeUpdate(true)};
 audio.onloadedmetadata=()=>{$('duration').textContent=fmt(audio.duration);if(current>=0){tracks[current].duration=audio.duration;save(tracks[current]);render()}nativeUpdate(true)};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=$('seek').value/100*audio.duration};
-audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(repeat===1){audio.currentTime=0;audio.play()}else step(1)};
+$('speed').onclick=()=>{const rates=[1,1.25,1.5,1.75,2,.75];playbackRate=rates[(rates.indexOf(playbackRate)+1)%rates.length];audio.playbackRate=playbackRate;$('speed').textContent=playbackRate+'×';$('speed').title='Playback speed '+playbackRate+'x'};
+audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(current<tracks.length-1||repeat===1)step(1);else{audio.pause();audio.currentTime=0;setPlayState(false);nativeUpdate(true)}};
 window.spotymeNativeCommand=function(command,position){if(command==='play'){if(current<0&&tracks.length)play(0);else if(audio.paused)audio.play().catch(()=>{});nativeUpdate(true)}else if(command==='pause'){audio.pause();setPlayState(false);nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='favorite'&&current>=0){const id=tracks[current].id;liked.has(id)?liked.delete(id):liked.add(id);persist();$('likeCurrent').classList.toggle('liked',liked.has(id));render();nativeUpdate(true)}else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
 render();
 window.addEventListener('load',()=>setTimeout(()=>$('splash')?.classList.add('hide'),1450));
