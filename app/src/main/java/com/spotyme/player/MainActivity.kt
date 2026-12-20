@@ -218,13 +218,6 @@ class MainActivity : ComponentActivity() {
         controller = null
         super.onDestroy()
     }
-    if (showLyrics) AlertDialog(
-        onDismissRequest = { showLyrics = false },
-        confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("Close", color = Neon) } },
-        title = { Text("Lyrics · ${track.title}") },
-        text = { Text(if (lyricsLoading) "Finding lyrics…" else lyrics, maxLines = 22, overflow = TextOverflow.Ellipsis) },
-        containerColor = Panel
-    )
 }
 
 @Composable
@@ -334,4 +327,11 @@ private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onP
         IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(30.dp)) }
         IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = Color.White) }
     }
+    if (showLyrics) AlertDialog(
+        onDismissRequest = { showLyrics = false },
+        confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("Close", color = Neon) } },
+        title = { Text("Lyrics · " + track.title) },
+        text = { Text(if (lyricsLoading) "Finding lyrics…" else lyrics, maxLines = 22, overflow = TextOverflow.Ellipsis) },
+        containerColor = Panel
+    )
 }
