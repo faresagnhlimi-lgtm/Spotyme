@@ -1,6 +1,7 @@
 package com.spotyme.player
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private val Neon = Color(0xFF1ED760)
@@ -37,46 +44,143 @@ class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) loadTracks()
     }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var tracks by mutableStateOf<List<Track>>(emptyList())
     private var selected by mutableStateOf<Track?>(null)
     private var isPlaying by mutableStateOf(false)
+    private var controller: MediaController? = null
+    private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private var restoreAttempted = false
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) {
+            isPlaying = playing
+            savePlaybackState()
+        }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val id = mediaItem?.mediaId?.toLongOrNull()
+            selected = tracks.firstOrNull { it.id == id } ?: selected
+            savePlaybackState()
+        }
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            savePlaybackState()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8,13,10)
-        window.navigationBarColor = android.graphics.Color.rgb(8,13,10)
+        window.statusBarColor = android.graphics.Color.rgb(8, 13, 10)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 13, 10)
+
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Neon, background = Ink, surface = Panel,
                 onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White
             )) {
-                SpotymeHome(tracks, selected, isPlaying,
-                    onPlay = { track -> selected = track; isPlaying = true },
-                    onToggle = { isPlaying = !isPlaying },
-                    onRefresh = { loadTracks() })
+                SpotymeHome(
+                    tracks = tracks, selected = selected, playing = isPlaying,
+                    onPlay = ::playTrack,
+                    onToggle = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                    onPrevious = { controller?.seekToPreviousMediaItem() },
+                    onNext = { controller?.seekToNextMediaItem() },
+                    onRefresh = { loadTracks() }
+                )
             }
         }
-        val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        if (ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED) loadTracks()
-        else permission.launch(p)
+
+        val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+            else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED) loadTracks()
+        else permission.launch(audioPermission)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync()
+        controllerFuture?.addListener({
+            try {
+                controller = controllerFuture?.get()
+                controller?.addListener(playerListener)
+                restorePlaybackIfReady()
+            } catch (_: Exception) { }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun loadTracks() {
-        lifecycleScope.launch {
-            tracks = MusicLibrary.read(this@MainActivity)
-            if (selected == null) selected = tracks.firstOrNull()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val loaded = runCatching { MusicLibrary.read(this@MainActivity) }.getOrDefault(emptyList())
+            tracks = loaded
+            if (selected == null) selected = loaded.firstOrNull()
+            restorePlaybackIfReady()
         }
+    }
+
+    private fun mediaItems(): List<MediaItem> = tracks.map { track ->
+        MediaItem.Builder()
+            .setMediaId(track.id.toString())
+            .setUri(track.uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build())
+            .build()
+    }
+
+    private fun playTrack(track: Track) {
+        val player = controller ?: return
+        val index = tracks.indexOfFirst { it.id == track.id }
+        if (index < 0) return
+        selected = track
+        player.setMediaItems(mediaItems(), index, 0L)
+        player.prepare()
+        player.play()
+        savePlaybackState()
+    }
+
+    private fun restorePlaybackIfReady() {
+        val player = controller ?: return
+        if (tracks.isEmpty() || restoreAttempted) return
+        restoreAttempted = true
+        val prefs = getSharedPreferences("spotyme_playback", MODE_PRIVATE)
+        val savedId = prefs.getLong("track_id", -1L)
+        val index = tracks.indexOfFirst { it.id == savedId }.let { if (it >= 0) it else 0 }
+        selected = tracks[index]
+        player.setMediaItems(mediaItems(), index, prefs.getLong("position_ms", 0L).coerceAtLeast(0L))
+        player.prepare()
+        isPlaying = false
+    }
+
+    private fun savePlaybackState() {
+        val player = controller ?: return
+        val currentId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: selected?.id ?: return
+        getSharedPreferences("spotyme_playback", MODE_PRIVATE).edit()
+            .putLong("track_id", currentId)
+            .putLong("position_ms", player.currentPosition.coerceAtLeast(0L))
+            .apply()
+    }
+
+    override fun onStop() {
+        savePlaybackState()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        controller?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controller = null
+        super.onDestroy()
     }
 }
 
 @Composable
 private fun SpotymeHome(
     tracks: List<Track>, selected: Track?, playing: Boolean,
-    onPlay: (Track) -> Unit, onToggle: () -> Unit, onRefresh: () -> Unit
+    onPlay: (Track) -> Unit, onToggle: () -> Unit,
+    onPrevious: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     Scaffold(containerColor = Ink, bottomBar = {
-        if (selected != null) MiniPlayer(selected, playing, onToggle)
+        if (selected != null) MiniPlayer(selected, playing, onToggle, onPrevious, onNext)
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -135,13 +239,15 @@ private fun TrackRow(track: Track, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(38.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Album, null, tint = Neon, modifier = Modifier.size(34.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = Muted, fontSize = 11.sp)
+            Text(track.artist, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(32.dp)) }
+        IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White) }
+        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = Neon, modifier = Modifier.size(30.dp)) }
+        IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = Color.White) }
     }
 }
