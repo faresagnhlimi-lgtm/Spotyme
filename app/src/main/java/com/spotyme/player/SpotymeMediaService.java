@@ -40,9 +40,9 @@ public class SpotymeMediaService extends Service {
     private WindowManager windowManager;
     private View overlay;
     private WindowManager.LayoutParams overlayParams;
-    private TextView overlayTitle, overlayArtist, overlayPlay;
+    private TextView overlayTitle, overlayArtist, overlayPlay, overlayFavorite;
     private String title = "spotyme", artist = "Your music";
-    private boolean playing = false;
+    private boolean playing = false, favorite = false;
     private long duration = 0, position = 0;
 
     @Override public void onCreate() {
@@ -74,7 +74,7 @@ public class SpotymeMediaService extends Service {
             artist = intent.getStringExtra("artist");
             playing = intent.getBooleanExtra("playing", false);
             duration = intent.getLongExtra("duration", 0);
-            position = intent.getLongExtra("position", 0);
+            position = intent.getLongExtra("position", 0);\n            favorite = intent.getBooleanExtra("favorite", false);
             updateSession();
             startForeground(NOTIFICATION_ID, buildNotification());
             updateOverlayText();
@@ -202,7 +202,7 @@ public class SpotymeMediaService extends Service {
         LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(43), dp(39));
         playParams.setMargins(dp(12), 0, dp(12), 0);
         controls.addView(overlayPlay, playParams);
-        addOverlayButton(controls, "⏭", "next", false);
+        addOverlayButton(controls, "⏭", "next", false);\n        overlayFavorite = makeOverlayButton(favorite ? "♥" : "♡", false);\n        overlayFavorite.setTextColor(favorite ? Color.rgb(30,215,96) : Color.rgb(190,210,195));\n        GradientDrawable heartBg = new GradientDrawable(); heartBg.setColor(Color.rgb(20,37,26)); heartBg.setCornerRadius(dp(24)); heartBg.setStroke(dp(1), Color.rgb(41,70,50)); overlayFavorite.setBackground(heartBg);\n        overlayFavorite.setOnClickListener(v -> sendCommand("favorite"));\n        LinearLayout.LayoutParams favParams = new LinearLayout.LayoutParams(dp(38), dp(38)); favParams.setMargins(dp(8),0,0,0); controls.addView(overlayFavorite,favParams);
         TextView close = makeOverlayButton("×", false);
         close.setTextColor(Color.rgb(160, 181, 165));
         close.setOnClickListener(v -> removeOverlay());
