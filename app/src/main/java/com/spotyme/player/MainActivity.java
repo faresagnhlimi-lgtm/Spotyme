@@ -24,13 +24,15 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int PICK_AUDIO = 41;
     private static final int REQUEST_OVERLAY = 42;
+    private boolean webPageReady = false;
+    private final java.util.ArrayDeque<String> pendingMediaCommands = new java.util.ArrayDeque<>();
 
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             String command = intent.getStringExtra("command");
-            if (webView != null && command != null) {
+            if (command != null) {
                 long seekPosition = intent.getLongExtra("position", 0);
-                webView.evaluateJavascript("window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "'," + seekPosition + ")", null);
+                runOnUiThread(() -> dispatchMediaCommand(command, seekPosition));
             }
         }
     };
@@ -53,7 +55,19 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
         webView.addJavascriptInterface(new SpotymeBridge(), "SpotymeAndroid");
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                webPageReady = true;
+                while (!pendingMediaCommands.isEmpty()) {
+                    String queued = pendingMediaCommands.removeFirst();
+                    int split = queued.indexOf(':');
+                    String command = split < 0 ? queued : queued.substring(0, split);
+                    long position = split < 0 ? 0 : Long.parseLong(queued.substring(split + 1));
+                    dispatchMediaCommand(command, position);
+                }
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(
                     WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -72,6 +86,16 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(mediaReceiver, filter);
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private void dispatchMediaCommand(String command, long position) {
+        if (webView == null) return;
+        if (!webPageReady) {
+            pendingMediaCommands.addLast(command + ":" + position);
+            return;
+        }
+        webView.post(() -> webView.evaluateJavascript(
+                "window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "'," + position + ")", null));
     }
 
     private class SpotymeBridge {
