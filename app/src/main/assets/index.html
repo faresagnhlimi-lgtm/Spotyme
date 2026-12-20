@@ -14,6 +14,10 @@ button{border:0;cursor:pointer;font:inherit;transition:transform .16s ease,backg
 .soft{background:#17241b;color:#e7f5ea;border:1px solid #2b4031;border-radius:14px;padding:12px 14px}
 .search{width:100%;background:#111b14;border:1px solid #263a2b;border-radius:14px;padding:15px;color:#fff;margin:0 0 19px;outline:none}
 .search:focus{border-color:#1ed760;box-shadow:0 0 0 3px #1ed7601c}
+.online-search{margin:0 0 18px;padding:15px;background:linear-gradient(145deg,#122219,#0e1711);border:1px solid #284331;border-radius:18px}
+.online-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.online-head b{font-size:14px}.online-head span{font-size:9px;letter-spacing:1.4px;color:#1ed760;font-weight:800}
+.online-row{display:flex;gap:8px;align-items:center}.online-row .search{margin:0;min-width:0;padding:12px;font-size:13px}.online-row .add{padding:12px 15px}
+.online-results{display:grid;gap:8px;margin-top:10px}.online-result{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;background:#17251b;border:1px solid #263b2c;min-width:0}.online-result img{width:44px;height:44px;border-radius:9px;object-fit:cover;background:#203127}.online-result .online-meta{min-width:0;flex:1}.online-result b,.online-result small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.online-result b{font-size:12px}.online-result small{font-size:10px;color:var(--muted);margin-top:4px}.online-result button{flex:none;padding:9px 11px;border-radius:10px;background:#1ed760;color:#061008;font-weight:800;font-size:11px}.online-note{color:#91a096;font-size:11px;padding:8px 2px;line-height:1.5}
 .tabs{display:flex;gap:8px;overflow:auto;margin-bottom:18px;scrollbar-width:none}.tab{padding:10px 16px;background:#142019;border:1px solid #26382b;border-radius:30px;color:#c9d8cd;white-space:nowrap}
 .tab.active{background:var(--green);border-color:var(--green);color:#061008;font-weight:800}
 .track{display:grid;grid-template-columns:30px minmax(0,1fr) 44px;align-items:center;gap:12px;padding:13px 11px;border-radius:13px;border:1px solid transparent}
@@ -48,7 +52,8 @@ input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 <input id="files" type="file" accept="audio/*" multiple hidden>
 
 </div>
-<input class="search" id="search" placeholder="Search songs or artists…">
+<input class="search" id="search" placeholder="Search your library…">
+<div class="online-search"><div class="online-head"><b>Discover music</b><span>ONLINE PREVIEWS</span></div><div class="online-row"><input id="onlineQuery" class="search" placeholder="Search songs, artists or albums…"><button class="add" id="onlineSearchBtn">Search</button></div><div id="onlineResults" class="online-results"></div></div>
 <div class="tabs"><button class="tab active" data-view="all">All songs</button><button class="tab" data-view="liked">♥ Liked</button><button class="tab" data-view="lists">Playlists</button></div>
 <div id="content"><div class="empty">Add music from your phone to get started.</div></div>
 <section class="lyrics" id="lyricsPanel"><h3>♪ Lyrics</h3><div id="lyricsContent" class="empty">Play a song to find its lyrics online.</div></section>
@@ -90,6 +95,9 @@ $('files').onchange=async e=>{
  render();e.target.value='';
 };
 $('lyricsBtn').onclick=()=>fetchOnlineLyrics();
+$('onlineSearchBtn').onclick=searchOnline;
+$('onlineQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchOnline()});
+async function searchOnline(){const q=$('onlineQuery').value.trim();if(!q){$('onlineResults').innerHTML='<div class="online-note">Type a song or artist to search.</div>';return}const btn=$('onlineSearchBtn');btn.disabled=true;btn.textContent='Searching…';$('onlineResults').innerHTML='<div class="online-note">Searching the music catalogue…</div>';try{const url='https://itunes.apple.com/search?'+new URLSearchParams({term:q,entity:'song',limit:'20',media:'music'});const response=await fetch(url);if(!response.ok)throw new Error('Search unavailable');const data=await response.json();const results=(data.results||[]).filter(x=>x.previewUrl);if(!results.length){$('onlineResults').innerHTML='<div class="online-note">No preview results found. Try another title or artist.</div>';return}$('onlineResults').innerHTML=results.map((x,i)=>'<div class="online-result"><img src="'+safe(x.artworkUrl100||'')+'" alt=""><div class="online-meta"><b>'+safe(x.trackName)+'</b><small>'+safe(x.artistName)+' · '+safe(x.collectionName||'')+'</small></div><button data-online="'+i+'">＋ Add</button></div>').join('');$('onlineResults').querySelectorAll('[data-online]').forEach(b=>b.onclick=()=>{const x=results[Number(b.dataset.online)];let t=tracks.find(t=>t.previewUrl===x.previewUrl);if(!t){t={id:'online-'+x.trackId,name:x.trackName,artist:x.artistName,album:x.collectionName||'',duration:Math.round((x.trackTimeMillis||30000)/1000),previewUrl:x.previewUrl,artwork:x.artworkUrl100||''};tracks.unshift(t);save(t);render()}play(tracks.indexOf(t));b.textContent='Added';b.disabled=true});}catch(e){$('onlineResults').innerHTML='<div class="online-note">Could not search right now. Check your connection and try again.</div>'}finally{btn.disabled=false;btn.textContent='Search'}}
 async function fetchOnlineLyrics(){
  if(current<0){$('lyricsContent').textContent='Choose a song first.';return}
  const t=tracks[current],title=(t.name||'').trim(),artist=(t.artist||'').trim();
@@ -131,10 +139,10 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.view;
 $('search').oninput=render;
 function setPlayState(isPlaying){$('play').classList.toggle('is-playing',!!isPlaying)}
 async function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];
- if(!t.blob&&db){const blob=await new Promise(resolve=>{const r=db.transaction('blobs').objectStore('blobs').get(t.id);r.onsuccess=()=>resolve(r.result?.blob||null);r.onerror=()=>resolve(null)});t.blob=blob}
- if(!t.blob)return;
+ if(!t.previewUrl&&!t.blob&&db){const blob=await new Promise(resolve=>{const r=db.transaction('blobs').objectStore('blobs').get(t.id);r.onsuccess=()=>resolve(r.result?.blob||null);r.onerror=()=>resolve(null)});t.blob=blob}
+ if(!t.previewUrl&&!t.blob)return;
  if(audio.src.startsWith('blob:'))URL.revokeObjectURL(audio.src);
- audio.src=URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;setPlayState(true);$('likeCurrent').classList.toggle('liked',liked.has(t.id));render();renderLyrics();nativeUpdate(true)}
+ audio.src=t.previewUrl||URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;setPlayState(true);$('likeCurrent').classList.toggle('liked',liked.has(t.id));render();renderLyrics();nativeUpdate(true);if(!lyrics[t.id])fetchOnlineLyrics()}
 $('play').onclick=()=>{if(current<0){if(tracks.length)play(0)}else if(audio.paused){audio.play();$('play').textContent='Ⅱ'}else{audio.pause();$('play').textContent='▶'}nativeUpdate(true)};
 function step(dir){if(!tracks.length)return;let i=current;if(shuffle&&tracks.length>1){do{i=Math.floor(Math.random()*tracks.length)}while(i===current)}else i=(current+dir+tracks.length)%tracks.length;play(i)}
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
