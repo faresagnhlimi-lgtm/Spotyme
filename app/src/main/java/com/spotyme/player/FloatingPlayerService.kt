@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -27,6 +28,7 @@ class FloatingPlayerService : Service() {
     private var wm: WindowManager? = null
     private var panel: LinearLayout? = null
     private var title: TextView? = null
+    private var artwork: ImageView? = null
     private var playButton: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var controller: MediaController? = null
@@ -67,13 +69,20 @@ class FloatingPlayerService : Service() {
             background = rounded(Color.rgb(12, 18, 14), 22f, Color.rgb(48, 92, 61))
             elevation = dp(12).toFloat()
         }
+        artwork = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(Color.rgb(25, 54, 34), 13f, Color.rgb(38, 112, 63))
+            clipToOutline = true
+            setImageResource(android.R.drawable.ic_media_play)
+        }
+        panel?.addView(artwork, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(9) })
         title = TextView(this).apply {
             text = "Spotyme  •  اختر أغنية"
             setTextColor(Color.WHITE); textSize = 12f
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(5), 0, dp(5), 0)
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(3), 0, dp(4), 0)
         }
-        panel?.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
+        panel?.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
         addControl("⏮") { controller?.seekToPreviousMediaItem() }
         addControl("▶", true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
         addControl("⏭") { controller?.seekToNextMediaItem() }
@@ -82,7 +91,7 @@ class FloatingPlayerService : Service() {
             stopSelf()
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        params = WindowManager.LayoutParams(dp(318), dp(66), type,
+        params = WindowManager.LayoutParams(dp(366), dp(74), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150)
@@ -136,7 +145,11 @@ class FloatingPlayerService : Service() {
     }
 
     private fun refresh() {
-        title?.text = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Spotyme  •  اختر أغنية"
+        val metadata = controller?.currentMediaItem?.mediaMetadata
+        title?.text = metadata?.title?.toString() ?: "Spotyme  •  اختر أغنية"
+        val artUri = metadata?.artworkUri
+        if (artUri != null) artwork?.setImageURI(artUri)
+        else artwork?.setImageResource(android.R.drawable.ic_media_play)
         playButton?.text = if (controller?.isPlaying == true) "Ⅱ" else "▶"
     }
 
