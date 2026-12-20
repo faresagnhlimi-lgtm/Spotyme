@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -107,7 +108,7 @@ class FloatingPlayerService : Service() {
                 controller?.addListener(listener)
                 refresh()
             }
-        }, mainExecutor)
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun refresh() {
