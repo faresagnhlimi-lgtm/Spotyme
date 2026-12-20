@@ -102,8 +102,8 @@ button:disabled{opacity:.55;cursor:wait}
 const $=id=>document.getElementById(id),audio=$('audio');
 function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||'null');return value===null?fallback:value}catch(e){return fallback}}
 let tracks=[],current=-1,view='all',activeLyric=-1,liked=new Set(readStore('spotyme-liked',[])),playlists=readStore('spotyme-playlists',{}),repeat=0,shuffle=false,db=null,lyrics=readStore('spotyme-lyrics',{}),nativeLast=0,playbackRate=1;
-let req=null;
-try{if(!window.indexedDB)throw new Error('IndexedDB unavailable');req=indexedDB.open('spotyme-library',3)}catch(e){$('content').innerHTML='<div class="empty">Your browser storage is unavailable. You can still discover online music.</div>';}
+let req={};
+try{if(!window.indexedDB)throw new Error('IndexedDB unavailable');req=indexedDB.open('spotyme-library',3)}catch(e){$('content').innerHTML='<div class="empty">Your browser storage is unavailable. You can still discover online music.</div>';req={};}
 req.onupgradeneeded=e=>{
  const d=e.target.result,tx=e.target.transaction;
  if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'id'});
