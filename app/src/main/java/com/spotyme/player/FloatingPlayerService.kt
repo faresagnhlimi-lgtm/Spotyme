@@ -160,11 +160,12 @@ class FloatingPlayerService : Service() {
         artist?.text = metadata?.artist?.toString() ?: "Your music"
         val artUri = metadata?.artworkUri
         if (artUri != null) {
+            val imageView = artwork ?: return
             val request = ImageRequest.Builder(this)
                 .data(artUri)
                 .placeholder(android.R.drawable.ic_media_play)
                 .error(android.R.drawable.ic_media_play)
-                .target(artwork)
+                .target(imageView)
                 .build()
             imageLoader.enqueue(request)
         } else artwork?.setImageResource(android.R.drawable.ic_media_play)
