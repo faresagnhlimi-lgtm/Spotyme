@@ -131,6 +131,7 @@ public class SpotymeMediaService extends Service {
 
     private void sendCommand(String command) {
         Intent i = new Intent(ACTION_MEDIA_CONTROL);
+        i.setPackage(getPackageName());
         i.putExtra("command", command);
         sendBroadcast(i);
     }

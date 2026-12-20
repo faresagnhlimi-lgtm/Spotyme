@@ -20,15 +20,15 @@ button{border:0;cursor:pointer;font:inherit;transition:transform .16s ease,backg
 .track:active,.track.playing{background:#14251a;border-color:#25452e}.num{color:#718579;text-align:center;font-variant-numeric:tabular-nums}
 .track strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
 .track small{color:var(--muted);display:block;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-.heart{background:transparent;color:var(--green);font-size:22px;padding:7px}.empty{text-align:center;color:var(--muted);padding:42px 10px}
+.heart{background:#14251a;color:var(--green);font-size:21px;padding:0;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1px solid #294632;transition:transform .2s,background .2s,box-shadow .2s}.heart:active{transform:scale(1.18)}.heart:hover{background:#1c3825;box-shadow:0 0 16px #1ed76028}.empty{text-align:center;color:var(--muted);padding:42px 10px}
 .lyrics{margin:19px 0;padding:18px;background:#101a13;border:1px solid #263b2c;border-radius:18px;max-height:230px;overflow:auto;text-align:center}
 .lyrics h3{margin:0 0 12px;color:var(--green)}.lyric-line{padding:7px;color:#829388;font-size:14px;transition:all .2s}.lyric-line.active{color:#fff;font-size:19px;font-weight:800;text-shadow:0 0 18px #1ed76055}
 .player{position:fixed;bottom:0;left:0;right:0;background:rgba(12,20,14,.97);border-top:1px solid #294331;padding:13px 17px calc(13px + env(safe-area-inset-bottom));z-index:3;backdrop-filter:blur(18px);box-shadow:0 -12px 35px #0008}
-.now{display:flex;align-items:center;gap:13px;margin-bottom:12px}.cover{width:52px;height:52px;border-radius:13px;background:linear-gradient(145deg,#35f477,#0e4825 75%);display:grid;place-items:center;font-size:24px;flex:none;box-shadow:0 5px 18px #1ed76025}
+.now{display:flex;align-items:center;gap:13px;margin-bottom:12px}.cover{width:54px;height:54px;border-radius:17px;background:linear-gradient(145deg,#35f477,#0e4825 75%);display:grid;place-items:center;font-size:24px;flex:none;box-shadow:0 5px 18px #1ed76025}
 .meta{min-width:0;flex:1}.meta b,.meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta b{font-size:14px}.meta small{color:var(--muted);margin-top:5px;font-size:12px}
-.controls{display:flex;justify-content:center;align-items:center;gap:25px}.ctrl{background:transparent;color:#d8e7dc;font-size:21px;padding:8px;border-radius:50%;min-width:38px;min-height:38px}
+.controls{display:flex;justify-content:center;align-items:center;gap:25px}.ctrl{background:#17251b;color:#d8e7dc;font-size:19px;padding:8px;border-radius:50%;min-width:40px;min-height:40px;border:1px solid #294331;display:grid;place-items:center}.ctrl:active{background:#24452d}
 .ctrl:focus-visible,.soft:focus-visible,.add:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-.play{width:48px;height:48px;border-radius:50%;background:var(--green);color:#061008;font-size:19px;font-weight:900;box-shadow:0 4px 18px #1ed76038}
+.play{width:54px;height:54px;border-radius:50%;background:linear-gradient(145deg,#49f783,#16c653);color:#061008;font-size:0;font-weight:900;box-shadow:0 5px 22px #1ed76045,inset 0 1px 0 #ffffff55;position:relative;display:grid;place-items:center;transition:transform .2s,box-shadow .2s}.play:active{transform:scale(.92);box-shadow:0 2px 12px #1ed76055}.play::before{content:"";width:0;height:0;border-top:10px solid transparent;border-bottom:10px solid transparent;border-left:15px solid #06200e;transform:translateX(2px)}.play.is-playing::before{width:15px;height:18px;border:0;transform:none;background:linear-gradient(90deg,#06200e 0 35%,transparent 35% 65%,#06200e 65% 100%);border-radius:2px}
 .progress{display:flex;align-items:center;gap:10px;color:#91a096;font-size:11px;margin-top:9px;font-variant-numeric:tabular-nums}
 input[type=range]{accent-color:var(--green);width:100%}#seek{flex:1;height:4px}
 .library-tools{display:flex;gap:8px;flex-wrap:wrap}.playlist{padding:15px;background:#142019;border:1px solid #26382b;border-radius:14px;margin:9px 0;display:flex;justify-content:space-between}
@@ -86,7 +86,8 @@ function createList(){let n=prompt('Playlist name');if(n){playlists[n]=playlists
 $('newList').onclick=createList;
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.view;renderTabs();render()});
 $('search').oninput=render;
-function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];audio.src=URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;$('play').textContent='Ⅱ';$('likeCurrent').textContent=liked.has(t.id)?'♥':'♡';render();renderLyrics();nativeUpdate(true)}
+function setPlayState(isPlaying){$('play').classList.toggle('is-playing',!!isPlaying)}
+function play(i){if(i<0||i>=tracks.length)return;current=i;let t=tracks[i];audio.src=URL.createObjectURL(t.blob);audio.play().catch(()=>{});$('songTitle').textContent=t.name;$('songArtist').textContent=t.artist;setPlayState(true);$('likeCurrent').textContent=liked.has(t.id)?'♥':'♡';render();renderLyrics();nativeUpdate(true)}
 $('play').onclick=()=>{if(current<0){if(tracks.length)play(0)}else if(audio.paused){audio.play();$('play').textContent='Ⅱ'}else{audio.pause();$('play').textContent='▶'}nativeUpdate(true)};
 function step(dir){if(!tracks.length)return;let i=current;if(shuffle&&tracks.length>1){do{i=Math.floor(Math.random()*tracks.length)}while(i===current)}else i=(current+dir+tracks.length)%tracks.length;play(i)}
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
@@ -97,11 +98,11 @@ function parseLrc(text){let out=[];for(const line of text.split(/\r?\n/)){let m=
 function renderLyrics(){if(current<0||!lyrics[tracks[current].id]){$('lyricsContent').textContent='No .LRC lyrics added for this song.';return}let lines=parseLrc(lyrics[tracks[current].id]);$('lyricsContent').innerHTML=lines.length?lines.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" id="lyric-'+i+'">'+safe(l.text||'♪')+'</div>').join(''):'Could not read timestamps in this LRC file.';syncLyrics()}
 function syncLyrics(){if(current<0)return;let lines=parseLrc(lyrics[tracks[current].id]||'');if(!lines.length)return;let active=-1;for(let i=0;i<lines.length;i++){if(lines[i].time<=audio.currentTime)active=i;else break}document.querySelectorAll('.lyric-line').forEach((el,i)=>el.classList.toggle('active',i===active));if(active!==activeLyric){activeLyric=active;let el=$('lyric-'+active);if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})}}
 audio.ontimeupdate=()=>{$('current').textContent=fmt(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;syncLyrics();nativeUpdate()};
-audio.onplay=()=>{ $('play').textContent='Ⅱ';nativeUpdate(true)};
-audio.onpause=()=>{ $('play').textContent='▶';nativeUpdate(true)};
+audio.onplay=()=>{ setPlayState(true);nativeUpdate(true)};
+audio.onpause=()=>{ setPlayState(false);nativeUpdate(true)};
 audio.onloadedmetadata=()=>{$('duration').textContent=fmt(audio.duration);if(current>=0){tracks[current].duration=audio.duration;save(tracks[current]);render()}nativeUpdate(true)};
 $('seek').oninput=()=>{if(audio.duration)audio.currentTime=$('seek').value/100*audio.duration};
 audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play()}else if(repeat===1){audio.currentTime=0;audio.play()}else step(1)};
-window.spotymeNativeCommand=function(command,position){if(command==='play')$('play').click();else if(command==='pause'){audio.pause();$('play').textContent='▶';nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
+window.spotymeNativeCommand=function(command,position){if(command==='play'){if(current<0&&tracks.length)play(0);else if(audio.paused)audio.play().catch(()=>{});nativeUpdate(true)}else if(command==='pause'){audio.pause();setPlayState(false);nativeUpdate(true)}else if(command==='next')step(1);else if(command==='prev')step(-1);else if(command==='seek'&&Number.isFinite(Number(position))&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,Number(position)/1000))};
 render();
 </script></body></html>
