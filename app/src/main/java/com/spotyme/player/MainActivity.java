@@ -115,6 +115,13 @@ public final class MainActivity extends Activity {
         addFilter(filters, "Liked", "liked");
         root.addView(filters);
 
+        TextView discover = text("✦  Discover music online  ·  30-second previews", 12, GREEN, true);
+        discover.setGravity(Gravity.CENTER_VERTICAL);
+        discover.setPadding(dp(14), 0, dp(14), 0);
+        discover.setBackground(round(Color.rgb(20, 38, 28), 14));
+        root.addView(discover, new LinearLayout.LayoutParams(-1, dp(42)));
+        discover.setOnClickListener(v -> openOnlineSearch());
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         listContainer = new LinearLayout(this);
@@ -288,6 +295,97 @@ public final class MainActivity extends Activity {
             empty.setPadding(dp(20), dp(48), dp(20), dp(48));
             listContainer.addView(empty);
         }
+    }
+
+    private void openOnlineSearch() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(22), dp(18), dp(18));
+        panel.setBackground(round(BG, 22));
+        TextView heading = text("Discover music", 22, Color.WHITE, true);
+        panel.addView(heading);
+        TextView note = text("Search artists and tracks. Online results play short previews and are not added to your device library.", 12, MUTED, false);
+        note.setPadding(0, dp(6), 0, dp(14));
+        panel.addView(note);
+        EditText query = new EditText(this);
+        query.setSingleLine(true);
+        query.setTextColor(Color.WHITE);
+        query.setHintTextColor(MUTED);
+        query.setHint("Song or artist name");
+        query.setBackground(round(PANEL, 14));
+        query.setPadding(dp(12), 0, dp(12), 0);
+        panel.addView(query, new LinearLayout.LayoutParams(-1, dp(48)));
+        TextView searchButton = text("SEARCH", 13, BG, true);
+        searchButton.setGravity(Gravity.CENTER);
+        searchButton.setBackground(round(GREEN, 14));
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(42));
+        searchParams.setMargins(0, dp(10), 0, dp(12));
+        panel.addView(searchButton, searchParams);
+        ScrollView resultsScroll = new ScrollView(this);
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        resultsScroll.addView(results);
+        panel.addView(resultsScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        searchButton.setOnClickListener(v -> {
+            String term = query.getText().toString().trim();
+            if (term.isEmpty()) return;
+            results.removeAllViews();
+            results.addView(text("Searching…", 13, MUTED, false));
+            OnlineCatalogClient.search(term, new OnlineCatalogClient.Callback() {
+                @Override public void onSuccess(List<OnlineCatalogClient.Result> found) {
+                    runOnUiThread(() -> {
+                        results.removeAllViews();
+                        if (found.isEmpty()) {
+                            results.addView(text("No results found. Try another search.", 13, MUTED, false));
+                            return;
+                        }
+                        for (OnlineCatalogClient.Result result : found) {
+                            LinearLayout item = new LinearLayout(MainActivity.this);
+                            item.setGravity(Gravity.CENTER_VERTICAL);
+                            item.setPadding(dp(8), dp(10), dp(8), dp(10));
+                            LinearLayout labels = new LinearLayout(MainActivity.this);
+                            labels.setOrientation(LinearLayout.VERTICAL);
+                            labels.addView(text(result.title, 14, Color.WHITE, true));
+                            labels.addView(text(result.artist + "  ·  " + result.album, 11, MUTED, false));
+                            item.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+                            TextView play = text(result.previewUrl.isEmpty() ? "—" : "▶", 19,
+                                    result.previewUrl.isEmpty() ? MUTED : GREEN, true);
+                            item.addView(play);
+                            item.setOnClickListener(view -> {
+                                if (result.previewUrl.isEmpty()) {
+                                    Toast.makeText(MainActivity.this, "No preview is available for this track.", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                if (controller == null) return;
+                                MediaMetadata metadata = new MediaMetadata.Builder().setTitle(result.title)
+                                        .setArtist(result.artist).setAlbumTitle(result.album).build();
+                                MediaItem mediaItem = new MediaItem.Builder().setUri(result.previewUrl)
+                                        .setMediaId(result.pageUrl).setMediaMetadata(metadata).build();
+                                controller.setMediaItem(mediaItem);
+                                controller.prepare();
+                                controller.play();
+                                updateMiniPlayer();
+                                dialog.dismiss();
+                            });
+                            results.addView(item);
+                            View divider = new View(MainActivity.this);
+                            divider.setBackgroundColor(Color.rgb(35, 42, 38));
+                            results.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+                        }
+                    });
+                }
+                @Override public void onError(String message) {
+                    runOnUiThread(() -> {
+                        results.removeAllViews();
+                        results.addView(text("Search failed: " + message, 13, MUTED, false));
+                    });
+                }
+            });
+        });
+        dialog.setContentView(panel);
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, dp(620));
     }
 
     private void toggleFavorite(Track track) {
