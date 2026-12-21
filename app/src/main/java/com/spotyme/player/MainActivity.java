@@ -123,6 +123,12 @@ public final class MainActivity extends Activity {
         root.addView(discover, new LinearLayout.LayoutParams(-1, dp(42)));
         discover.setOnClickListener(v -> openOnlineSearch());
 
+        TextView playlistsButton = text("☷  Your playlists", 12, Color.WHITE, true);
+        playlistsButton.setGravity(Gravity.CENTER_VERTICAL);
+        playlistsButton.setPadding(dp(14), 0, dp(14), 0);
+        root.addView(playlistsButton, new LinearLayout.LayoutParams(-1, dp(40)));
+        playlistsButton.setOnClickListener(v -> openPlaylists(null));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         listContainer = new LinearLayout(this);
@@ -300,6 +306,7 @@ public final class MainActivity extends Activity {
         row.setPadding(dp(14), dp(14), dp(10), dp(14));
         listContainer.addView(row);
         row.setOnClickListener(v -> playTrack(track));
+        row.setOnLongClickListener(v -> { openPlaylists(track); return true; });
     }
 
     private void addTrackRow(Track track, int number) {
@@ -336,6 +343,89 @@ public final class MainActivity extends Activity {
             empty.setPadding(dp(20), dp(48), dp(20), dp(48));
             listContainer.addView(empty);
         }
+    }
+
+    private void openPlaylists(Track trackToAdd) {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(20), dp(18), dp(18));
+        panel.setBackground(round(BG, 22));
+        panel.addView(text(trackToAdd == null ? "Your playlists" : "Add to playlist", 21, Color.WHITE, true));
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("New playlist name");
+        name.setTextColor(Color.WHITE);
+        name.setHintTextColor(MUTED);
+        name.setPadding(dp(12), 0, dp(12), 0);
+        name.setBackground(round(PANEL, 12));
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, dp(46));
+        nameParams.setMargins(0, dp(14), 0, dp(8));
+        panel.addView(name, nameParams);
+        TextView create = text("＋  Create playlist", 13, BG, true);
+        create.setGravity(Gravity.CENTER);
+        create.setBackground(round(GREEN, 12));
+        panel.addView(create, new LinearLayout.LayoutParams(-1, dp(42)));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        create.setOnClickListener(v -> {
+            String value = name.getText().toString().trim();
+            if (PlaylistStore.create(this, value)) {
+                if (trackToAdd != null) PlaylistStore.add(this, value, trackToAdd.id);
+                dialog.dismiss();
+                if (trackToAdd == null) openPlaylists(null);
+                else Toast.makeText(this, "Playlist created and song added", Toast.LENGTH_SHORT).show();
+            } else Toast.makeText(this, "Enter a unique playlist name", Toast.LENGTH_SHORT).show();
+        });
+        for (String playlist : PlaylistStore.names(this)) {
+            TextView item = text("♫   " + playlist + "   ·   " + PlaylistStore.trackIds(this, playlist).size() + " tracks", 14, Color.WHITE, true);
+            item.setPadding(dp(10), dp(14), dp(10), dp(14));
+            list.addView(item);
+            item.setOnClickListener(v -> {
+                if (trackToAdd != null) {
+                    PlaylistStore.add(this, playlist, trackToAdd.id);
+                    dialog.dismiss();
+                    Toast.makeText(this, "Added to " + playlist, Toast.LENGTH_SHORT).show();
+                } else {
+                    dialog.dismiss();
+                    showPlaylist(playlist);
+                }
+            });
+        }
+        dialog.setContentView(panel);
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, dp(560));
+    }
+
+    private void showPlaylist(String playlist) {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(20), dp(18), dp(18));
+        panel.setBackground(round(BG, 22));
+        panel.addView(text(playlist, 21, Color.WHITE, true));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(rows);
+        for (String id : PlaylistStore.trackIds(this, playlist)) {
+            for (Track track : tracks) {
+                if (!id.equals(String.valueOf(track.id))) continue;
+                TextView item = text(track.title + "\n" + track.artist, 14, Color.WHITE, true);
+                item.setPadding(dp(10), dp(14), dp(10), dp(14));
+                rows.addView(item);
+                item.setOnClickListener(v -> { dialog.dismiss(); playTrack(track); });
+                break;
+            }
+        }
+        if (rows.getChildCount() == 0) rows.addView(text("This playlist is empty. Long-press a song to add it.", 13, MUTED, false));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog.setContentView(panel);
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, dp(560));
     }
 
     private void openOnlineSearch() {
