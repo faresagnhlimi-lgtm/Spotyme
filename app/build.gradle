@@ -4,18 +4,47 @@ plugins {
 
 android {
     namespace 'com.spotyme.player'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.spotyme.player'
         minSdk 23
-        targetSdk 35
-        versionCode 5
-        versionName '1.4.0'
+        targetSdk 36
+        versionCode 6
+        versionName '1.5.0'
+    }
+
+    signingConfigs {
+        release {
+            def keyPath = System.getenv('SPOTYME_KEYSTORE_PATH')
+            if (keyPath) {
+                storeFile file(keyPath)
+                storePassword System.getenv('SPOTYME_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SPOTYME_KEY_ALIAS')
+                keyPassword System.getenv('SPOTYME_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+        }
+        release {
+            minifyEnabled false
+            if (System.getenv('SPOTYME_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
 dependencies {
     implementation 'androidx.media:media:1.7.0'
     implementation 'androidx.core:core:1.15.0'
+    testImplementation 'junit:junit:4.13.2'
 }

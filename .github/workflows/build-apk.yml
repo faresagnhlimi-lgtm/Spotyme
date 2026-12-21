@@ -1,14 +1,14 @@
-name: Build spotyme APK
+name: Spotyme Android CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -17,34 +17,48 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 16 SDK packages
         run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Check embedded JavaScript syntax
+        run: node scripts/check-web.js
 
-      - name: Upload APK artifact
+      - name: Build debug APK, release APK and Play bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SPOTYME_KEY_ALIAS: ${{ secrets.SPOTYME_KEY_ALIAS }}
+          SPOTYME_KEYSTORE_PASSWORD: ${{ secrets.SPOTYME_KEYSTORE_PASSWORD }}
+          SPOTYME_KEY_PASSWORD: ${{ secrets.SPOTYME_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$SPOTYME_KEY_ALIAS" ] && [ -n "$SPOTYME_KEYSTORE_PASSWORD" ] && [ -n "$SPOTYME_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/spotyme-upload-key.jks"
+            export SPOTYME_KEYSTORE_PATH="$RUNNER_TEMP/spotyme-upload-key.jks"
+          fi
+          gradle --no-daemon clean assembleDebug assembleRelease bundleRelease
+
+      - name: Upload installable debug APK and release outputs
         uses: actions/upload-artifact@v4
         with:
-          name: spotyme-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: spotyme-android-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
-
-      - name: Publish APK to GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.4.0
-          name: Spotyme v1.4.0
-          generate_release_notes: true
-          files: app/build/outputs/apk/debug/app-debug.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          retention-days: 14
