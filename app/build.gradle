@@ -10,31 +10,8 @@ android {
         applicationId 'com.spotyme.player'
         minSdk 23
         targetSdk 36
-        versionCode 6
-        versionName '1.5.0'
-    }
-
-    signingConfigs {
-        release {
-            def keyPath = System.getenv('SPOTYME_KEYSTORE_PATH')
-            if (keyPath) {
-                storeFile file(keyPath)
-                storePassword System.getenv('SPOTYME_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('SPOTYME_KEY_ALIAS')
-                keyPassword System.getenv('SPOTYME_KEY_PASSWORD')
-            }
-        }
-    }
-
-    buildTypes {
-        debug {
-        }
-        release {
-            minifyEnabled false
-            if (System.getenv('SPOTYME_KEYSTORE_PATH')) {
-                signingConfig signingConfigs.release
-            }
-        }
+        versionCode 7
+        versionName '2.0.0'
     }
 
     compileOptions {
@@ -44,7 +21,9 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.media:media:1.7.0'
     implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-session:1.5.1'
+    implementation 'androidx.media3:media3-common:1.5.1'
     testImplementation 'junit:junit:4.13.2'
 }
