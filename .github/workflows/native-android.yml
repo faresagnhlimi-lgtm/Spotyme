@@ -6,7 +6,7 @@ on:
       - rebuild/native-spotyme-v2
   pull_request:
     branches:
-      - commercial/android-16-ci
+      - main
   workflow_dispatch:
 
 permissions:
