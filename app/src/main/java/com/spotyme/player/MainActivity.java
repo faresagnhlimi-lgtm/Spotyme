@@ -2,218 +2,379 @@ package com.spotyme.player;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.content.pm.PackageManager;
-import android.provider.Settings;
 import android.provider.MediaStore;
-import android.database.Cursor;
-import android.content.ContentUris;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import android.webkit.JavascriptInterface;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
-public class MainActivity extends Activity {
-    private WebView webView;
-    private ValueCallback<Uri[]> fileCallback;
-    private static final int PICK_AUDIO = 41;
-    private static final int REQUEST_OVERLAY = 42;
-    private static final int REQUEST_AUDIO = 44;
-    private boolean webPageReady = false;
-    private final java.util.ArrayDeque<String> pendingMediaCommands = new java.util.ArrayDeque<>();
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
 
-    private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            String command = intent.getStringExtra("command");
-            if (command != null) {
-                long seekPosition = intent.getLongExtra("position", 0);
-                runOnUiThread(() -> dispatchMediaCommand(command, seekPosition));
-            }
-        }
-    };
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+
+public final class MainActivity extends Activity {
+    private static final int REQ_AUDIO = 101;
+    private static final int BG = Color.rgb(10, 13, 12);
+    private static final int PANEL = Color.rgb(25, 30, 27);
+    private static final int GREEN = Color.rgb(35, 220, 112);
+    private static final int MUTED = Color.rgb(157, 166, 160);
+    private final ArrayList<Track> tracks = new ArrayList<>();
+    private final ArrayList<Track> visible = new ArrayList<>();
+    private MediaController controller;
+    private ListenableFuture<MediaController> controllerFuture;
+    private LinearLayout root, listContainer, miniPlayer;
+    private TextView titleNow, artistNow, playMini;
+    private EditText search;
+    private String activeFilter = "all";
+    private Track currentTrack;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 43);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        buildInterface();
+        connectPlayback();
+        requestLibraryPermission();
+    }
+
+    private void buildInterface() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(18), dp(18), dp(18), 0);
+        setContentView(root);
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo = text("spotyme", 27, Color.WHITE, true);
+        TextView dot = text("●", 13, GREEN, true);
+        brand.addView(logo);
+        brand.addView(dot);
+        TextView profile = text("  YOUR SOUND. YOUR SPACE.", 10, MUTED, true);
+        brand.addView(profile);
+        root.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        TextView greeting = text("Good music,\nall day.", 30, Color.WHITE, true);
+        greeting.setPadding(0, dp(22), 0, dp(16));
+        root.addView(greeting);
+
+        search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(MUTED);
+        search.setHint("Search songs, artists, albums");
+        search.setTextSize(14);
+        search.setPadding(dp(16), 0, dp(16), 0);
+        search.setBackground(round(PANEL, 18));
+        root.addView(search, new LinearLayout.LayoutParams(-1, dp(50)));
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            @Override public void onTextChanged(CharSequence s, int st, int before, int count) { renderTracks(); }
+            @Override public void afterTextChanged(Editable e) {}
+        });
+
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setPadding(0, dp(15), 0, dp(12));
+        addFilter(filters, "All", "all");
+        addFilter(filters, "Songs", "songs");
+        addFilter(filters, "Artists", "artists");
+        addFilter(filters, "Albums", "albums");
+        root.addView(filters);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(listContainer);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        miniPlayer = new LinearLayout(this);
+        miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
+        miniPlayer.setPadding(dp(12), dp(9), dp(12), dp(9));
+        miniPlayer.setBackground(round(Color.rgb(30, 39, 33), 16));
+        miniPlayer.setOnClickListener(v -> openNowPlaying());
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        titleNow = text("Choose something to play", 13, Color.WHITE, true);
+        artistNow = text("Your local music library", 11, MUTED, false);
+        info.addView(titleNow);
+        info.addView(artistNow);
+        miniPlayer.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        playMini = text("▶", 24, GREEN, true);
+        playMini.setPadding(dp(14), dp(6), dp(6), dp(6));
+        playMini.setOnClickListener(v -> togglePlayback());
+        miniPlayer.addView(playMini);
+        LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, dp(66));
+        miniParams.setMargins(0, dp(10), 0, dp(10));
+        root.addView(miniPlayer, miniParams);
+    }
+
+    private void addFilter(LinearLayout row, String label, String value) {
+        TextView chip = text(label, 12, activeFilter.equals(value) ? BG : Color.WHITE, true);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(14), dp(9), dp(14), dp(9));
+        chip.setBackground(round(activeFilter.equals(value) ? GREEN : PANEL, 24));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(36));
+        p.setMargins(0, 0, dp(8), 0);
+        row.addView(chip, p);
+        chip.setOnClickListener(v -> {
+            activeFilter = value;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child instanceof TextView) {
+                    TextView t = (TextView) child;
+                    boolean selected = t == chip;
+                    t.setTextColor(selected ? BG : Color.WHITE);
+                    t.setBackground(round(selected ? GREEN : PANEL, 24));
+                }
+            }
+            renderTracks();
+        });
+    }
+
+    private void connectPlayback() {
+        SessionToken token = new SessionToken(this, new ComponentName(this, SpotymeMediaService.class));
+        controllerFuture = new MediaController.Builder(this, token).buildAsync();
+        controllerFuture.addListener(() -> {
+            try {
+                controller = controllerFuture.get();
+                updateMiniPlayer();
+            } catch (ExecutionException | InterruptedException e) {
+                Toast.makeText(this, "Player service could not start", Toast.LENGTH_LONG).show();
+            }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void requestLibraryPermission() {
+        String permission = Build.VERSION.SDK_INT >= 33
+                ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            scanLibrary();
+        } else {
+            ActivityCompat.requestPermissions(this, new String[]{permission}, REQ_AUDIO);
         }
-        getWindow().setStatusBarColor(0xFF080B10);
-        getWindow().setNavigationBarColor(0xFF080B10);
-        webView = new WebView(this);
-        setContentView(webView);
-
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setSupportZoom(false);
-        webView.addJavascriptInterface(new SpotymeBridge(), "SpotymeAndroid");
-        webView.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                webPageReady = true;
-                while (!pendingMediaCommands.isEmpty()) {
-                    String queued = pendingMediaCommands.removeFirst();
-                    int split = queued.indexOf(':');
-                    String command = split < 0 ? queued : queued.substring(0, split);
-                    long position = 0;
-                    try { position = split < 0 ? 0 : Long.parseLong(queued.substring(split + 1)); }
-                    catch (NumberFormatException ignored) {}
-                    dispatchMediaCommand(command, position);
-                }
-            }
-        });
-        webView.setWebChromeClient(new WebChromeClient() {
-            @Override public boolean onShowFileChooser(
-                    WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("audio/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try {
-                    startActivityForResult(intent, PICK_AUDIO);
-                } catch (android.content.ActivityNotFoundException error) {
-                    fileCallback = null;
-                    callback.onReceiveValue(null);
-                    Toast.makeText(MainActivity.this, "No file picker is available on this device", Toast.LENGTH_LONG).show();
-                }
-                return true;
-            }
-        });
-        IntentFilter filter = new IntentFilter(SpotymeMediaService.ACTION_MEDIA_CONTROL);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(mediaReceiver, filter);
-        webView.loadUrl("file:///android_asset/index.html");
-        requestAudioLibraryPermission();
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (webView != null && webPageReady) webView.post(() -> webView.evaluateJavascript("window.autoImportDeviceMusic && window.autoImportDeviceMusic()", null));
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_AUDIO && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) scanLibrary();
+        else showEmpty("Allow music access to build your library.");
     }
 
-    private void dispatchMediaCommand(String command, long position) {
-        if (webView == null) return;
-        if (!webPageReady) {
-            pendingMediaCommands.addLast(command + ":" + position);
+    private void scanLibrary() {
+        tracks.clear();
+        Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+        String[] projection = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
+                MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM,
+                MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID};
+        String selection = MediaStore.Audio.Media.IS_MUSIC + " != 0";
+        try (Cursor c = getContentResolver().query(collection, projection, selection, null,
+                MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")) {
+            if (c != null) while (c.moveToNext()) {
+                long id = c.getLong(0);
+                String name = c.getString(1);
+                String artist = c.getString(2);
+                String album = c.getString(3);
+                long duration = c.getLong(4);
+                Uri uri = Uri.withAppendedPath(collection, String.valueOf(id));
+                tracks.add(new Track(id, name == null ? "Unknown title" : name,
+                        artist == null || artist.equals("<unknown>") ? "Unknown artist" : artist,
+                        album == null ? "Unknown album" : album, duration, uri));
+            }
+        } catch (SecurityException e) {
+            showEmpty("Music library permission is required.");
+        }
+        renderTracks();
+    }
+
+    private void renderTracks() {
+        if (listContainer == null) return;
+        listContainer.removeAllViews();
+        String query = search == null ? "" : search.getText().toString().toLowerCase(Locale.ROOT).trim();
+        ArrayList<Track> filtered = new ArrayList<>();
+        for (Track t : tracks) {
+            boolean matches = (t.title + " " + t.artist + " " + t.album).toLowerCase(Locale.ROOT).contains(query);
+            if (!matches) continue;
+            if (activeFilter.equals("artists") && filtered.stream().anyMatch(x -> x.artist.equals(t.artist))) continue;
+            if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
+            filtered.add(t);
+        }
+        if (activeFilter.equals("artists") || activeFilter.equals("albums")) {
+            for (Track t : filtered) addCollectionRow(t, activeFilter.equals("artists") ? t.artist : t.album);
+        } else {
+            for (int i = 0; i < filtered.size(); i++) addTrackRow(filtered.get(i), i + 1);
+        }
+        if (filtered.isEmpty()) showEmpty(tracks.isEmpty()
+                ? "Your music will appear here automatically after scanning your device."
+                : "No results. Try another search.");
+    }
+
+    private void addCollectionRow(Track track, String heading) {
+        TextView row = text("▦   " + heading + "\n      " + track.artist + "  ·  " + track.album, 14, Color.WHITE, true);
+        row.setPadding(dp(14), dp(14), dp(10), dp(14));
+        listContainer.addView(row);
+        row.setOnClickListener(v -> playTrack(track));
+    }
+
+    private void addTrackRow(Track track, int number) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(4), dp(9), dp(4), dp(9));
+        TextView art = text("♫", 22, GREEN, true);
+        art.setGravity(Gravity.CENTER);
+        art.setBackground(round(Color.rgb(24, 44, 32), 10));
+        row.addView(art, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setPadding(dp(12), 0, dp(8), 0);
+        TextView name = text(track.title, 14, Color.WHITE, true);
+        TextView sub = text(track.artist + "  ·  " + format(track.duration), 11, MUTED, false);
+        meta.addView(name);
+        meta.addView(sub);
+        row.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView more = text("•••", 18, MUTED, true);
+        row.addView(more);
+        listContainer.addView(row, new LinearLayout.LayoutParams(-1, dp(68)));
+        View divider = new View(this);
+        divider.setBackgroundColor(Color.rgb(35, 42, 38));
+        listContainer.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        row.setOnClickListener(v -> playTrack(track));
+    }
+
+    private void showEmpty(String message) {
+        if (listContainer.getChildCount() == 0) {
+            TextView empty = text("♫\n\n" + message, 14, MUTED, false);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(20), dp(48), dp(20), dp(48));
+            listContainer.addView(empty);
+        }
+    }
+
+    private void playTrack(Track track) {
+        if (controller == null) {
+            Toast.makeText(this, "Player is starting. Try again in a moment.", Toast.LENGTH_SHORT).show();
             return;
         }
-        webView.post(() -> webView.evaluateJavascript(
-                "window.spotymeNativeCommand && window.spotymeNativeCommand('" + command + "'," + position + ")", null));
+        currentTrack = track;
+        MediaMetadata metadata = new MediaMetadata.Builder()
+                .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build();
+        MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(String.valueOf(track.id))
+                .setMediaMetadata(metadata).build();
+        controller.setMediaItem(item);
+        controller.prepare();
+        controller.play();
+        updateMiniPlayer();
     }
 
-
-    private void requestAudioLibraryPermission() {
-        String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{permission}, REQUEST_AUDIO);
-    }
-    private boolean hasAudioPermission() {
-        String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
-        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
-    }
-    private String getDeviceAudioLibrary() {
-        JSONArray result = new JSONArray();
-        if (!hasAudioPermission()) return result.toString();
-        String[] projection = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DISPLAY_NAME};
-        try (Cursor cursor = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")) {
-            if (cursor != null) {
-                int idCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID), titleCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE), artistCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST), durationCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION), nameCol=cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
-                while(cursor.moveToNext()) {
-                    long mediaId=cursor.getLong(idCol); Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,mediaId); JSONObject item=new JSONObject();
-                    item.put("id","device-"+mediaId); String title=cursor.getString(titleCol); item.put("name",title==null||title.isEmpty()?cursor.getString(nameCol):title);
-                    String artist=cursor.getString(artistCol); item.put("artist",artist==null||artist.equals("<unknown>")?"Unknown artist":artist);
-                    item.put("duration",cursor.getLong(durationCol)/1000.0); item.put("uri",uri.toString()); item.put("source","device"); result.put(item);
-                }
-            }
-        } catch(Exception ignored) {}
-        return result.toString();
+    private void togglePlayback() {
+        if (controller == null) return;
+        if (controller.isPlaying()) controller.pause();
+        else if (controller.getMediaItemCount() > 0) controller.play();
+        else if (!tracks.isEmpty()) playTrack(tracks.get(0));
+        updateMiniPlayer();
     }
 
-    private class SpotymeBridge {
-        @JavascriptInterface public boolean hasAudioPermission() { return MainActivity.this.hasAudioPermission(); }
-        @JavascriptInterface public String getDeviceAudioLibrary() { return MainActivity.this.getDeviceAudioLibrary(); }
-
-        @JavascriptInterface public void updatePlayer(String title, String artist, boolean playing, long duration, long position, boolean favorite) {
-            Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
-            i.setAction(SpotymeMediaService.ACTION_UPDATE);
-            i.putExtra("title", title);
-            i.putExtra("artist", artist);
-            i.putExtra("playing", playing);
-            i.putExtra("duration", duration);
-            i.putExtra("position", position);
-            i.putExtra("favorite", favorite);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        }
-
-        @JavascriptInterface public void showFloating() {
-            runOnUiThread(() -> {
-                if (!Settings.canDrawOverlays(MainActivity.this)) {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivityForResult(i, REQUEST_OVERLAY);
-                    Toast.makeText(MainActivity.this, "Allow spotyme to display over other apps", Toast.LENGTH_LONG).show();
-                } else {
-                    Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
-                    i.setAction(SpotymeMediaService.ACTION_SHOW_OVERLAY);
-                    startService(i);
-                }
-            });
-        }
-
-        @JavascriptInterface public void hideFloating() {
-            Intent i = new Intent(MainActivity.this, SpotymeMediaService.class);
-            i.setAction(SpotymeMediaService.ACTION_HIDE_OVERLAY);
-            startService(i);
+    private void updateMiniPlayer() {
+        if (controller != null && controller.getCurrentMediaItem() != null) {
+            MediaMetadata m = controller.getMediaMetadata();
+            titleNow.setText(m.title == null ? "Now playing" : m.title.toString());
+            artistNow.setText(m.artist == null ? "Spotyme" : m.artist.toString());
+            playMini.setText(controller.isPlaying() ? "Ⅱ" : "▶");
         }
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_OVERLAY) {
-            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
-                Intent i = new Intent(this, SpotymeMediaService.class);
-                i.setAction(SpotymeMediaService.ACTION_SHOW_OVERLAY);
-                startService(i);
-            }
-        }
-        if (requestCode == PICK_AUDIO && fileCallback != null) {
-            Uri[] results = null;
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int count = data.getClipData().getItemCount();
-                    results = new Uri[count];
-                    for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) results = new Uri[]{data.getData()};
-            }
-            fileCallback.onReceiveValue(results);
-            fileCallback = null;
-        }
+    private void openNowPlaying() {
+        if (controller == null || controller.getCurrentMediaItem() == null) return;
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(24), dp(30), dp(24), dp(24));
+        panel.setBackgroundColor(BG);
+        TextView artwork = text("♫", 76, GREEN, true);
+        artwork.setGravity(Gravity.CENTER);
+        artwork.setBackground(round(PANEL, 24));
+        panel.addView(artwork, new LinearLayout.LayoutParams(dp(230), dp(230)));
+        TextView title = text(controller.getMediaMetadata().title == null ? "Now playing" : controller.getMediaMetadata().title.toString(), 20, Color.WHITE, true);
+        title.setPadding(0, dp(24), 0, dp(5));
+        panel.addView(title);
+        TextView artist = text(controller.getMediaMetadata().artist == null ? "" : controller.getMediaMetadata().artist.toString(), 14, MUTED, false);
+        panel.addView(artist);
+        TextView controls = text("  ⏮       " + (controller.isPlaying() ? "Ⅱ" : "▶") + "       ⏭  ", 28, GREEN, true);
+        controls.setPadding(0, dp(24), 0, dp(10));
+        panel.addView(controls);
+        controls.setOnClickListener(v -> {
+            togglePlayback();
+            controls.setText("  ⏮       " + (controller.isPlaying() ? "Ⅱ" : "▶") + "       ⏭  ");
+        });
+        dialog.setContentView(panel);
+        dialog.getWindow();
+        dialog.show();
+        dialog.getWindow().setLayout(-1, -1);
     }
 
-    @Override public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextSize(size);
+        v.setTextColor(color);
+        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
+    }
+
+    private android.graphics.drawable.GradientDrawable round(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
+    private String format(long ms) {
+        long seconds = Math.max(0, ms / 1000);
+        return String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60);
     }
 
     @Override protected void onDestroy() {
-        if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
-        try { unregisterReceiver(mediaReceiver); } catch (Exception ignored) {}
-        if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; }
+        if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         super.onDestroy();
+    }
+
+    private static final class Track {
+        final long id, duration;
+        final String title, artist, album;
+        final Uri uri;
+        Track(long id, String title, String artist, String album, long duration, Uri uri) {
+            this.id = id; this.title = title; this.artist = artist; this.album = album;
+            this.duration = duration; this.uri = uri;
+        }
     }
 }
