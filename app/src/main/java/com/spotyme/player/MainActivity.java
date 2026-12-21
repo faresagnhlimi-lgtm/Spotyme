@@ -475,6 +475,60 @@ public final class MainActivity extends Activity {
         next.setPadding(dp(20), dp(8), dp(20), dp(8));
         controls.addView(previous); controls.addView(playPause); controls.addView(next);
         panel.addView(controls);
+
+        LinearLayout extraControls = new LinearLayout(this);
+        extraControls.setGravity(Gravity.CENTER);
+        TextView shuffle = text(controller.getShuffleModeEnabled() ? "⤨  Shuffle on" : "⤨  Shuffle", 12,
+                controller.getShuffleModeEnabled() ? GREEN : MUTED, true);
+        TextView repeat = text(controller.getRepeatMode() == Player.REPEAT_MODE_ONE ? "↻  Repeat one" :
+                controller.getRepeatMode() == Player.REPEAT_MODE_ALL ? "↻  Repeat all" : "↻  Repeat off", 12, MUTED, true);
+        shuffle.setPadding(dp(16), dp(10), dp(16), dp(10));
+        repeat.setPadding(dp(16), dp(10), dp(16), dp(10));
+        extraControls.addView(shuffle); extraControls.addView(repeat);
+        panel.addView(extraControls);
+        shuffle.setOnClickListener(v -> {
+            boolean enabled = !controller.getShuffleModeEnabled();
+            controller.setShuffleModeEnabled(enabled);
+            shuffle.setText(enabled ? "⤨  Shuffle on" : "⤨  Shuffle");
+            shuffle.setTextColor(enabled ? GREEN : MUTED);
+        });
+        repeat.setOnClickListener(v -> {
+            int mode = controller.getRepeatMode() == Player.REPEAT_MODE_OFF ? Player.REPEAT_MODE_ALL :
+                    controller.getRepeatMode() == Player.REPEAT_MODE_ALL ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF;
+            controller.setRepeatMode(mode);
+            repeat.setText(mode == Player.REPEAT_MODE_ONE ? "↻  Repeat one" :
+                    mode == Player.REPEAT_MODE_ALL ? "↻  Repeat all" : "↻  Repeat off");
+            repeat.setTextColor(mode == Player.REPEAT_MODE_OFF ? MUTED : GREEN);
+        });
+        TextView lyricsButton = text("♪  View lyrics", 13, GREEN, true);
+        lyricsButton.setGravity(Gravity.CENTER);
+        lyricsButton.setPadding(0, dp(16), 0, dp(8));
+        panel.addView(lyricsButton);
+        lyricsButton.setOnClickListener(v -> {
+            MediaMetadata metadata = controller.getMediaMetadata();
+            String song = metadata.title == null ? "" : metadata.title.toString();
+            String singer = metadata.artist == null ? "" : metadata.artist.toString();
+            lyricsButton.setText("Loading lyrics…");
+            LyricsClient.lookup(singer, song, new LyricsClient.Callback() {
+                @Override public void onLyrics(String lyrics) {
+                    runOnUiThread(() -> {
+                        android.widget.ScrollView lyricScroll = new android.widget.ScrollView(MainActivity.this);
+                        TextView lyricText = text(lyrics, 14, Color.WHITE, false);
+                        lyricText.setPadding(dp(20), dp(18), dp(20), dp(18));
+                        lyricScroll.addView(lyricText);
+                        new android.app.AlertDialog.Builder(MainActivity.this).setTitle(song)
+                                .setView(lyricScroll).setPositiveButton("Close", null).show();
+                        lyricsButton.setText("♪  View lyrics");
+                    });
+                }
+                @Override public void onError(String message) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                        lyricsButton.setText("♪  View lyrics");
+                    });
+                }
+            });
+        });
         previous.setOnClickListener(v -> { if (controller.hasPreviousMediaItem()) controller.seekToPreviousMediaItem(); updateMiniPlayer(); });
         next.setOnClickListener(v -> { if (controller.hasNextMediaItem()) controller.seekToNextMediaItem(); updateMiniPlayer(); });
         playPause.setOnClickListener(v -> { togglePlayback(); playPause.setText(controller.isPlaying() ? "Ⅱ" : "▶"); });
