@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     private LinearLayout root, listContainer, miniPlayer, contentArea;
     private String currentPage = "home";
     private TextView titleNow, artistNow, playMini;
+    private ImageView miniArtwork;
     private EditText search;
     private String activeFilter = "all";
     private final Set<String> likedIds = new HashSet<>();
@@ -103,11 +104,12 @@ public final class MainActivity extends Activity {
         miniPlayer.setPadding(dp(12), dp(8), dp(12), dp(8));
         miniPlayer.setBackground(round(Color.rgb(36, 48, 41), 12));
         miniPlayer.setOnClickListener(v -> openNowPlaying());
-        ImageView miniArt = new ImageView(this);
-        miniArt.setImageResource(android.R.drawable.ic_media_play);
-        miniArt.setColorFilter(GREEN);
-        miniArt.setBackground(round(PANEL, 8));
-        miniPlayer.addView(miniArt, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        miniArtwork = new ImageView(this);
+        miniArtwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        miniArtwork.setImageResource(android.R.drawable.ic_media_play);
+        miniArtwork.setColorFilter(GREEN);
+        miniArtwork.setBackground(round(PANEL, 8));
+        miniPlayer.addView(miniArtwork, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(dp(11), 0, dp(8), 0);
@@ -809,10 +811,21 @@ public final class MainActivity extends Activity {
             MediaMetadata m = controller.getMediaMetadata();
             titleNow.setText(m.title == null ? "Now playing" : m.title.toString());
             artistNow.setText(m.artist == null ? "Spotyme" : m.artist.toString());
+            miniArtwork.setImageResource(android.R.drawable.ic_media_play);
+            miniArtwork.setColorFilter(GREEN);
+            Uri art = m.artworkUri;
+            if (currentTrack != null) art = currentTrack.artworkUri;
+            if (art != null) {
+                miniArtwork.setColorFilter(null);
+                miniArtwork.setImageURI(art);
+                if (miniArtwork.getDrawable() == null) miniArtwork.setColorFilter(GREEN);
+            }
             playMini.setText(controller.isPlaying() ? "Ⅱ" : "▶");
         } else if (playMini != null) {
             titleNow.setText("Choose something to play");
             artistNow.setText("Your local music library");
+            miniArtwork.setImageResource(android.R.drawable.ic_media_play);
+            miniArtwork.setColorFilter(GREEN);
             playMini.setText("▶");
         }
     }
@@ -879,6 +892,11 @@ public final class MainActivity extends Activity {
         lyricsButton.setGravity(Gravity.CENTER);
         lyricsButton.setPadding(0, dp(16), 0, dp(8));
         panel.addView(lyricsButton);
+        TextView queueButton = text("☷  Up next · " + controller.getMediaItemCount(), 13, Color.WHITE, true);
+        queueButton.setGravity(Gravity.CENTER);
+        queueButton.setPadding(0, dp(12), 0, dp(8));
+        panel.addView(queueButton);
+        queueButton.setOnClickListener(v -> showQueueDialog());
         lyricsButton.setOnClickListener(v -> {
             MediaMetadata metadata = controller.getMediaMetadata();
             String song = metadata.title == null ? "" : metadata.title.toString();
@@ -946,6 +964,51 @@ public final class MainActivity extends Activity {
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         progressHandler.post(progressUpdate);
+    }
+
+    private void showQueueDialog() {
+        if (controller == null || controller.getMediaItemCount() == 0) return;
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(20), dp(18), dp(16));
+        panel.setBackground(round(BG, 20));
+        panel.addView(text("Up next", 22, Color.WHITE, true));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(rows);
+        int current = controller.getCurrentMediaItemIndex();
+        for (int i = 0; i < controller.getMediaItemCount(); i++) {
+            final int index = i;
+            MediaItem item = controller.getMediaItemAt(i);
+            MediaMetadata metadata = item.mediaMetadata;
+            String name = metadata.title == null ? "Unknown track" : metadata.title.toString();
+            String artist = metadata.artist == null ? "" : metadata.artist.toString();
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(12), dp(8), dp(12));
+            TextView number = text(i == current ? "♫" : String.valueOf(i + 1), 13,
+                    i == current ? GREEN : MUTED, true);
+            row.addView(number, new LinearLayout.LayoutParams(dp(30), -2));
+            LinearLayout labels = new LinearLayout(this);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            labels.addView(text(name, 14, Color.WHITE, true));
+            labels.addView(text(artist, 11, MUTED, false));
+            row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+            if (i == current) row.addView(text("PLAYING", 9, GREEN, true));
+            row.setOnClickListener(v -> {
+                controller.seekToDefaultPosition(index);
+                controller.play();
+                dialog.dismiss();
+                updateMiniPlayer();
+            });
+            rows.addView(row);
+        }
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog.setContentView(panel);
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, dp(560));
     }
 
     private boolean isArabic() {
