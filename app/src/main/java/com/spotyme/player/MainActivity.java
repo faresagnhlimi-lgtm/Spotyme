@@ -448,6 +448,13 @@ public final class MainActivity extends Activity {
         panel.setPadding(dp(18), dp(20), dp(18), dp(18));
         panel.setBackground(round(BG, 22));
         panel.addView(text(playlist, 21, Color.WHITE, true));
+        TextView playAll = text("▶  Play playlist", 13, BG, true);
+        playAll.setGravity(Gravity.CENTER);
+        playAll.setBackground(round(GREEN, 12));
+        LinearLayout.LayoutParams playAllParams = new LinearLayout.LayoutParams(-1, dp(42));
+        playAllParams.setMargins(0, dp(12), 0, dp(10));
+        panel.addView(playAll, playAllParams);
+        playAll.setOnClickListener(v -> { playPlaylist(playlist); dialog.dismiss(); });
         ScrollView scroll = new ScrollView(this);
         LinearLayout rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -467,6 +474,32 @@ public final class MainActivity extends Activity {
         dialog.setContentView(panel);
         dialog.show();
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, dp(560));
+    }
+
+    private void playPlaylist(String playlist) {
+        if (controller == null) return;
+        ArrayList<MediaItem> queue = new ArrayList<>();
+        Track first = null;
+        for (String id : PlaylistStore.trackIds(this, playlist)) {
+            for (Track track : tracks) {
+                if (!id.equals(String.valueOf(track.id))) continue;
+                if (first == null) first = track;
+                MediaMetadata metadata = new MediaMetadata.Builder().setTitle(track.title)
+                        .setArtist(track.artist).setAlbumTitle(track.album).build();
+                queue.add(new MediaItem.Builder().setUri(track.uri).setMediaId(String.valueOf(track.id))
+                        .setMediaMetadata(metadata).build());
+                break;
+            }
+        }
+        if (queue.isEmpty()) {
+            Toast.makeText(this, "No available songs in this playlist.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        currentTrack = first;
+        controller.setMediaItems(queue, 0, 0);
+        controller.prepare();
+        controller.play();
+        updateMiniPlayer();
     }
 
     private void openOnlineSearch() {
