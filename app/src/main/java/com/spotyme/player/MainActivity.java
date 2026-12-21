@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     private Track currentTrack;
     private boolean restoredLastTrack;
     private String selectedFolder = "";
+    private String selectedCollection = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -82,6 +83,7 @@ public final class MainActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
+        root.setLayoutDirection(isArabic() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         root.setPadding(dp(18), dp(18), dp(18), 0);
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
@@ -100,7 +102,7 @@ public final class MainActivity extends Activity {
         brand.addView(profile);
         root.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
 
-        TextView greeting = text("Good music,\nall day.", 30, Color.WHITE, true);
+        TextView greeting = text(local("Good music,\nall day.", "موسيقى جميلة،\nطوال اليوم."), 30, Color.WHITE, true);
         greeting.setPadding(0, dp(22), 0, dp(16));
         root.addView(greeting);
 
@@ -108,7 +110,8 @@ public final class MainActivity extends Activity {
         search.setSingleLine(true);
         search.setTextColor(Color.WHITE);
         search.setHintTextColor(MUTED);
-        search.setHint("Search songs, artists, albums");
+        search.setHint(local("Search songs, artists, albums", "ابحث عن الأغاني والفنانين والألبومات"));
+        search.setGravity(isArabic() ? Gravity.RIGHT | Gravity.CENTER_VERTICAL : Gravity.LEFT | Gravity.CENTER_VERTICAL);
         search.setTextSize(14);
         search.setPadding(dp(16), 0, dp(16), 0);
         search.setBackground(round(PANEL, 18));
@@ -122,22 +125,22 @@ public final class MainActivity extends Activity {
         LinearLayout filters = new LinearLayout(this);
         filters.setOrientation(LinearLayout.HORIZONTAL);
         filters.setPadding(0, dp(15), 0, dp(12));
-        addFilter(filters, "All", "all");
-        addFilter(filters, "Songs", "songs");
-        addFilter(filters, "Artists", "artists");
-        addFilter(filters, "Albums", "albums");
-        addFilter(filters, "Liked", "liked");
-        addFilter(filters, "Folders", "folders");
+        addFilter(filters, local("All", "الكل"), "all");
+        addFilter(filters, local("Songs", "الأغاني"), "songs");
+        addFilter(filters, local("Artists", "الفنانون"), "artists");
+        addFilter(filters, local("Albums", "الألبومات"), "albums");
+        addFilter(filters, local("Liked", "المفضلة"), "liked");
+        addFilter(filters, local("Folders", "المجلدات"), "folders");
         root.addView(filters);
 
-        TextView discover = text("✦  Discover music online  ·  30-second previews", 12, GREEN, true);
+        TextView discover = text(local("✦  Discover music online  ·  30-second previews", "✦  اكتشف الموسيقى عبر الإنترنت  ·  معاينات قصيرة"), 12, GREEN, true);
         discover.setGravity(Gravity.CENTER_VERTICAL);
         discover.setPadding(dp(14), 0, dp(14), 0);
         discover.setBackground(round(Color.rgb(20, 38, 28), 14));
         root.addView(discover, new LinearLayout.LayoutParams(-1, dp(42)));
         discover.setOnClickListener(v -> openOnlineSearch());
 
-        TextView playlistsButton = text("☷  Your playlists", 12, Color.WHITE, true);
+        TextView playlistsButton = text(local("☷  Your playlists", "☷  قوائم التشغيل"), 12, Color.WHITE, true);
         playlistsButton.setGravity(Gravity.CENTER_VERTICAL);
         playlistsButton.setPadding(dp(14), 0, dp(14), 0);
         root.addView(playlistsButton, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -157,8 +160,8 @@ public final class MainActivity extends Activity {
         miniPlayer.setOnClickListener(v -> openNowPlaying());
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        titleNow = text("Choose something to play", 13, Color.WHITE, true);
-        artistNow = text("Your local music library", 11, MUTED, false);
+        titleNow = text(local("Choose something to play", "اختر شيئاً لتشغيله"), 13, Color.WHITE, true);
+        artistNow = text(local("Your local music library", "مكتبتك الموسيقية"), 11, MUTED, false);
         info.addView(titleNow);
         info.addView(artistNow);
         miniPlayer.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
@@ -307,6 +310,8 @@ public final class MainActivity extends Activity {
             if (!matches) continue;
             if (activeFilter.equals("liked") && !likedIds.contains(String.valueOf(t.id))) continue;
             if (activeFilter.equals("folder_songs") && !selectedFolder.equals(t.folder)) continue;
+            if (activeFilter.equals("artist_tracks") && !selectedCollection.equals(t.artist)) continue;
+            if (activeFilter.equals("album_tracks") && !selectedCollection.equals(t.album)) continue;
             if (activeFilter.equals("artists") && filtered.stream().anyMatch(x -> x.artist.equals(t.artist))) continue;
             if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
             filtered.add(t);
@@ -315,7 +320,7 @@ public final class MainActivity extends Activity {
             TextView back = text("‹  All folders", 13, GREEN, true);
             back.setPadding(dp(8), dp(12), dp(8), dp(12));
             listContainer.addView(back);
-            back.setOnClickListener(v -> { activeFilter = "folders"; selectedFolder = ""; renderTracks(); });
+            back.setOnClickListener(v -> {\n                if (activeFilter.equals("folder_songs")) { activeFilter = "folders"; selectedFolder = ""; }\n                else activeFilter = activeFilter.equals("artist_tracks") ? "artists" : "albums";\n                selectedCollection = ""; renderTracks();\n            });
         }
         if (activeFilter.equals("folders")) {
             Set<String> folders = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -788,6 +793,14 @@ public final class MainActivity extends Activity {
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         progressHandler.post(progressUpdate);
+    }
+
+    private boolean isArabic() {
+        return "ar".equalsIgnoreCase(Locale.getDefault().getLanguage());
+    }
+
+    private String local(String english, String arabic) {
+        return isArabic() ? arabic : english;
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
