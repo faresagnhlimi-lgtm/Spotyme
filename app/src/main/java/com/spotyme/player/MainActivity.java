@@ -273,7 +273,7 @@ public final class MainActivity extends Activity {
             if (!savedId.equals(String.valueOf(track.id))) continue;
             currentTrack = track;
             MediaMetadata metadata = new MediaMetadata.Builder().setTitle(track.title)
-                    .setArtist(track.artist).setAlbumTitle(track.album).build();
+                    .setArtist(track.artist).setAlbumTitle(track.album).setArtworkUri(track.artworkUri).build();
             MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(savedId)
                     .setMediaMetadata(metadata).build();
             controller.setMediaItem(item);
@@ -570,8 +570,16 @@ public final class MainActivity extends Activity {
                             LinearLayout item = new LinearLayout(MainActivity.this);
                             item.setGravity(Gravity.CENTER_VERTICAL);
                             item.setPadding(dp(8), dp(10), dp(8), dp(10));
+                            ImageView cover = new ImageView(MainActivity.this);
+                            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                            cover.setBackground(round(PANEL, 10));
+                            cover.setImageResource(android.R.drawable.ic_media_play);
+                            cover.setColorFilter(GREEN);
+                            item.addView(cover, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                            ArtworkLoader.load(result.artworkUrl, cover);
                             LinearLayout labels = new LinearLayout(MainActivity.this);
                             labels.setOrientation(LinearLayout.VERTICAL);
+                            labels.setPadding(dp(10), 0, 0, 0);
                             labels.addView(text(result.title, 14, Color.WHITE, true));
                             labels.addView(text(result.artist + "  ·  " + result.album, 11, MUTED, false));
                             item.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
@@ -584,8 +592,10 @@ public final class MainActivity extends Activity {
                                     return;
                                 }
                                 if (controller == null) return;
-                                MediaMetadata metadata = new MediaMetadata.Builder().setTitle(result.title)
-                                        .setArtist(result.artist).setAlbumTitle(result.album).build();
+                                MediaMetadata.Builder metadataBuilder = new MediaMetadata.Builder().setTitle(result.title)
+                                        .setArtist(result.artist).setAlbumTitle(result.album);
+                                if (!result.artworkUrl.isEmpty()) metadataBuilder.setArtworkUri(Uri.parse(result.artworkUrl));
+                                MediaMetadata metadata = metadataBuilder.build();
                                 MediaItem mediaItem = new MediaItem.Builder().setUri(result.previewUrl)
                                         .setMediaId(result.pageUrl).setMediaMetadata(metadata).build();
                                 controller.setMediaItem(mediaItem);
@@ -638,7 +648,8 @@ public final class MainActivity extends Activity {
         currentTrack = track;
         getSharedPreferences("spotyme_library", MODE_PRIVATE).edit().putString("last_track_id", String.valueOf(track.id)).putLong("last_position", 0L).apply();
         MediaMetadata metadata = new MediaMetadata.Builder()
-                .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build();
+                .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
+                .setArtworkUri(track.artworkUri).build();
         MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(String.valueOf(track.id))
                 .setMediaMetadata(metadata).build();
         ArrayList<MediaItem> queue = new ArrayList<>();
@@ -647,7 +658,7 @@ public final class MainActivity extends Activity {
         for (int i = start; i < tracks.size(); i++) {
             Track queued = tracks.get(i);
             MediaMetadata queuedMetadata = new MediaMetadata.Builder().setTitle(queued.title)
-                    .setArtist(queued.artist).setAlbumTitle(queued.album).build();
+                    .setArtist(queued.artist).setAlbumTitle(queued.album).setArtworkUri(queued.artworkUri).build();
             queue.add(new MediaItem.Builder().setUri(queued.uri).setMediaId(String.valueOf(queued.id))
                     .setMediaMetadata(queuedMetadata).build());
         }
@@ -695,6 +706,7 @@ public final class MainActivity extends Activity {
         artwork.setImageResource(android.R.drawable.ic_media_play);
         artwork.setColorFilter(GREEN);
         if (currentTrack != null) artwork.setImageURI(currentTrack.artworkUri);
+        else if (controller.getMediaMetadata().artworkUri != null) ArtworkLoader.load(controller.getMediaMetadata().artworkUri.toString(), artwork);
         if (artwork.getDrawable() == null) artwork.setImageResource(android.R.drawable.ic_media_play);
         panel.addView(artwork, new LinearLayout.LayoutParams(dp(230), dp(230)));
         TextView title = text(controller.getMediaMetadata().title == null ? "Now playing" : controller.getMediaMetadata().title.toString(), 20, Color.WHITE, true);
