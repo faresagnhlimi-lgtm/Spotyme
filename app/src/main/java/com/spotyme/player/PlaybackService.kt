@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaStyleNotificationHelper
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
@@ -103,13 +104,29 @@ class PlaybackService : MediaSessionService() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .addAction(NotificationCompat.Action.Builder(
+                android.R.drawable.ic_media_previous, "Previous",
+                serviceAction(ACTION_PREVIOUS, 201)
+            ).build())
+            .addAction(NotificationCompat.Action.Builder(
+                if (player.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (player.isPlaying) "Pause" else "Play",
+                serviceAction(ACTION_PLAY_PAUSE, 202)
+            ).build())
+            .addAction(NotificationCompat.Action.Builder(
+                android.R.drawable.ic_media_next, "Next",
+                serviceAction(ACTION_NEXT, 203)
+            ).build())
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(artist)
             .setContentIntent(openApp)
             .setCustomContentView(views)
             .setCustomBigContentView(views)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setStyle(
+                MediaStyleNotificationHelper.MediaStyle(session)
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
             .setColor(0xFF1ED760.toInt())
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
