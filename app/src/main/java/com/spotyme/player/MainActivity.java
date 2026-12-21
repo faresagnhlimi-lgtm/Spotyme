@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     private final Set<String> likedIds = new HashSet<>();
     private Track currentTrack;
     private boolean restoredLastTrack;
+    private String selectedFolder = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -115,6 +116,7 @@ public final class MainActivity extends Activity {
         addFilter(filters, "Artists", "artists");
         addFilter(filters, "Albums", "albums");
         addFilter(filters, "Liked", "liked");
+        addFilter(filters, "Folders", "folders");
         root.addView(filters);
 
         TextView discover = text("✦  Discover music online  ·  30-second previews", 12, GREEN, true);
@@ -222,7 +224,7 @@ public final class MainActivity extends Activity {
         Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         String[] projection = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM,
-                MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID};
+                MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DATA};
         String selection = MediaStore.Audio.Media.IS_MUSIC + " != 0";
         try (Cursor c = getContentResolver().query(collection, projection, selection, null,
                 MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")) {
@@ -234,10 +236,13 @@ public final class MainActivity extends Activity {
                 long duration = c.getLong(4);
                 Uri uri = Uri.withAppendedPath(collection, String.valueOf(id));
                 long albumId = c.getLong(5);
+                String path = c.getString(6);
+                String folder = path == null ? "Unknown folder" : new java.io.File(path).getParent();
+                if (folder == null) folder = "Unknown folder";
                 Uri artworkUri = Uri.parse("content://media/external/audio/albumart/" + albumId);
                 tracks.add(new Track(id, name == null ? "Unknown title" : name,
                         artist == null || artist.equals("<unknown>") ? "Unknown artist" : artist,
-                        album == null ? "Unknown album" : album, duration, uri, artworkUri));
+                        album == null ? "Unknown album" : album, duration, uri, artworkUri, folder));
             }
         } catch (SecurityException e) {
             showEmpty("Music library permission is required.");
@@ -290,11 +295,16 @@ public final class MainActivity extends Activity {
             boolean matches = (t.title + " " + t.artist + " " + t.album).toLowerCase(Locale.ROOT).contains(query);
             if (!matches) continue;
             if (activeFilter.equals("liked") && !likedIds.contains(String.valueOf(t.id))) continue;
+            if (activeFilter.equals("folder_songs") && !selectedFolder.equals(t.folder)) continue;
             if (activeFilter.equals("artists") && filtered.stream().anyMatch(x -> x.artist.equals(t.artist))) continue;
             if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
             filtered.add(t);
         }
-        if (activeFilter.equals("artists") || activeFilter.equals("albums")) {
+        if (activeFilter.equals("folders")) {
+            Set<String> folders = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (Track t : filtered) folders.add(t.folder);
+            for (String folder : folders) addFolderRow(folder);
+        } else if (activeFilter.equals("artists") || activeFilter.equals("albums")) {
             for (Track t : filtered) addCollectionRow(t, activeFilter.equals("artists") ? t.artist : t.album);
         } else {
             for (int i = 0; i < filtered.size(); i++) addTrackRow(filtered.get(i), i + 1);
@@ -302,6 +312,13 @@ public final class MainActivity extends Activity {
         if (filtered.isEmpty()) showEmpty(tracks.isEmpty()
                 ? "Your music will appear here automatically after scanning your device."
                 : "No results. Try another search.");
+    }
+
+    private void addFolderRow(String folder) {
+        TextView row = text("▰   " + new java.io.File(folder).getName() + "\n      " + folder, 14, Color.WHITE, true);
+        row.setPadding(dp(14), dp(14), dp(10), dp(14));
+        listContainer.addView(row);
+        row.setOnClickListener(v -> { selectedFolder = folder; activeFilter = "folder_songs"; renderTracks(); });
     }
 
     private void addCollectionRow(Track track, String heading) {
@@ -713,9 +730,10 @@ public final class MainActivity extends Activity {
         final long id, duration;
         final String title, artist, album;
         final Uri uri, artworkUri;
-        Track(long id, String title, String artist, String album, long duration, Uri uri, Uri artworkUri) {
+        final String folder;
+        Track(long id, String title, String artist, String album, long duration, Uri uri, Uri artworkUri, String folder) {
             this.id = id; this.title = title; this.artist = artist; this.album = album;
-            this.duration = duration; this.uri = uri; this.artworkUri = artworkUri;
+            this.duration = duration; this.uri = uri; this.artworkUri = artworkUri; this.folder = folder;
         }
     }
 }
