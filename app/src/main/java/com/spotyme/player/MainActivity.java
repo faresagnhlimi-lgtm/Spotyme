@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -232,9 +233,11 @@ public final class MainActivity extends Activity {
                 String album = c.getString(3);
                 long duration = c.getLong(4);
                 Uri uri = Uri.withAppendedPath(collection, String.valueOf(id));
+                long albumId = c.getLong(5);
+                Uri artworkUri = Uri.parse("content://media/external/audio/albumart/" + albumId);
                 tracks.add(new Track(id, name == null ? "Unknown title" : name,
                         artist == null || artist.equals("<unknown>") ? "Unknown artist" : artist,
-                        album == null ? "Unknown album" : album, duration, uri));
+                        album == null ? "Unknown album" : album, duration, uri, artworkUri));
             }
         } catch (SecurityException e) {
             showEmpty("Music library permission is required.");
@@ -313,9 +316,13 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(4), dp(9), dp(4), dp(9));
-        TextView art = text("♫", 22, GREEN, true);
-        art.setGravity(Gravity.CENTER);
+        ImageView art = new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setBackground(round(Color.rgb(24, 44, 32), 10));
+        art.setImageResource(android.R.drawable.ic_media_play);
+        art.setColorFilter(GREEN);
+        art.setImageURI(track.artworkUri);
+        if (art.getDrawable() == null) art.setImageResource(android.R.drawable.ic_media_play);
         row.addView(art, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout meta = new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
@@ -587,9 +594,13 @@ public final class MainActivity extends Activity {
         panel.setGravity(Gravity.CENTER);
         panel.setPadding(dp(24), dp(30), dp(24), dp(24));
         panel.setBackgroundColor(BG);
-        TextView artwork = text("♫", 76, GREEN, true);
-        artwork.setGravity(Gravity.CENTER);
+        ImageView artwork = new ImageView(this);
+        artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artwork.setBackground(round(PANEL, 24));
+        artwork.setImageResource(android.R.drawable.ic_media_play);
+        artwork.setColorFilter(GREEN);
+        if (currentTrack != null) artwork.setImageURI(currentTrack.artworkUri);
+        if (artwork.getDrawable() == null) artwork.setImageResource(android.R.drawable.ic_media_play);
         panel.addView(artwork, new LinearLayout.LayoutParams(dp(230), dp(230)));
         TextView title = text(controller.getMediaMetadata().title == null ? "Now playing" : controller.getMediaMetadata().title.toString(), 20, Color.WHITE, true);
         title.setPadding(0, dp(24), 0, dp(5));
@@ -701,10 +712,10 @@ public final class MainActivity extends Activity {
     private static final class Track {
         final long id, duration;
         final String title, artist, album;
-        final Uri uri;
-        Track(long id, String title, String artist, String album, long duration, Uri uri) {
+        final Uri uri, artworkUri;
+        Track(long id, String title, String artist, String album, long duration, Uri uri, Uri artworkUri) {
             this.id = id; this.title = title; this.artist = artist; this.album = album;
-            this.duration = duration; this.uri = uri;
+            this.duration = duration; this.uri = uri; this.artworkUri = artworkUri;
         }
     }
 }
