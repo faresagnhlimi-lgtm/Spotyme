@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
     private String activeFilter = "all";
     private final Set<String> likedIds = new HashSet<>();
     private Track currentTrack;
+    private boolean restoredLastTrack;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -180,8 +181,12 @@ public final class MainActivity extends Activity {
             try {
                 controller = controllerFuture.get();
                 controller.addListener(new Player.Listener() {
-                    @Override public void onEvents(Player player, Player.Events events) { updateMiniPlayer(); }
+                    @Override public void onEvents(Player player, Player.Events events) {
+                        updateMiniPlayer();
+                        savePlaybackState();
+                    }
                 });
+                restoreLastTrackIfReady();
                 updateMiniPlayer();
             } catch (ExecutionException | InterruptedException e) {
                 Toast.makeText(this, "Player service could not start", Toast.LENGTH_LONG).show();
@@ -229,6 +234,42 @@ public final class MainActivity extends Activity {
             showEmpty("Music library permission is required.");
         }
         renderTracks();
+        restoreLastTrackIfReady();
+    }
+
+    private void restoreLastTrackIfReady() {
+        if (restoredLastTrack || controller == null || tracks.isEmpty()) return;
+        String savedId = getSharedPreferences("spotyme_library", MODE_PRIVATE).getString("last_track_id", "");
+        if (savedId.isEmpty()) return;
+        for (Track track : tracks) {
+            if (!savedId.equals(String.valueOf(track.id))) continue;
+            currentTrack = track;
+            MediaMetadata metadata = new MediaMetadata.Builder().setTitle(track.title)
+                    .setArtist(track.artist).setAlbumTitle(track.album).build();
+            MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(savedId)
+                    .setMediaMetadata(metadata).build();
+            controller.setMediaItem(item);
+            controller.prepare();
+            long position = getSharedPreferences("spotyme_library", MODE_PRIVATE).getLong("last_position", 0L);
+            if (position > 0 && position < track.duration) controller.seekTo(position);
+            restoredLastTrack = true;
+            updateMiniPlayer();
+            break;
+        }
+    }
+
+    private void savePlaybackState() {
+        if (controller == null || controller.getCurrentMediaItem() == null) return;
+        String id = controller.getCurrentMediaItem().mediaId;
+        for (Track track : tracks) {
+            if (String.valueOf(track.id).equals(id)) {
+                getSharedPreferences("spotyme_library", MODE_PRIVATE).edit()
+                        .putString("last_track_id", id)
+                        .putLong("last_position", Math.max(0, controller.getCurrentPosition())).apply();
+                currentTrack = track;
+                return;
+            }
+        }
     }
 
     private void renderTracks() {
@@ -410,6 +451,7 @@ public final class MainActivity extends Activity {
             return;
         }
         currentTrack = track;
+        getSharedPreferences("spotyme_library", MODE_PRIVATE).edit().putString("last_track_id", String.valueOf(track.id)).putLong("last_position", 0L).apply();
         MediaMetadata metadata = new MediaMetadata.Builder()
                 .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build();
         MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(String.valueOf(track.id))
@@ -561,6 +603,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        savePlaybackState();
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         super.onDestroy();
     }
