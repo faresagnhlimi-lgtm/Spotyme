@@ -359,7 +359,11 @@ public final class MainActivity extends Activity {
         TextView row = text("▦   " + heading + "\n      " + track.artist + "  ·  " + track.album, 14, Color.WHITE, true);
         row.setPadding(dp(14), dp(14), dp(10), dp(14));
         listContainer.addView(row);
-        row.setOnClickListener(v -> playTrack(track));
+        row.setOnClickListener(v -> {
+            selectedCollection = heading;
+            activeFilter = activeFilter.equals("artists") ? "artist_tracks" : "album_tracks";
+            renderTracks();
+        });
         row.setOnLongClickListener(v -> { openPlaylists(track); return true; });
     }
 
