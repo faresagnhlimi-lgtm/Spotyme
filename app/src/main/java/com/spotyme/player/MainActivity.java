@@ -316,11 +316,23 @@ public final class MainActivity extends Activity {
             if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
             filtered.add(t);
         }
-        if (activeFilter.equals("folder_songs")) {
-            TextView back = text("‹  All folders", 13, GREEN, true);
+        if (activeFilter.equals("folder_songs") || activeFilter.equals("artist_tracks") || activeFilter.equals("album_tracks")) {
+            String backLabel = activeFilter.equals("folder_songs")
+                    ? local("‹  All folders", "‹  كل المجلدات")
+                    : local("‹  Back to collections", "‹  العودة للقوائم");
+            TextView back = text(backLabel, 13, GREEN, true);
             back.setPadding(dp(8), dp(12), dp(8), dp(12));
             listContainer.addView(back);
-            back.setOnClickListener(v -> {\n                if (activeFilter.equals("folder_songs")) { activeFilter = "folders"; selectedFolder = ""; }\n                else activeFilter = activeFilter.equals("artist_tracks") ? "artists" : "albums";\n                selectedCollection = ""; renderTracks();\n            });
+            back.setOnClickListener(v -> {
+                if (activeFilter.equals("folder_songs")) {
+                    activeFilter = "folders";
+                    selectedFolder = "";
+                } else {
+                    activeFilter = activeFilter.equals("artist_tracks") ? "artists" : "albums";
+                }
+                selectedCollection = "";
+                renderTracks();
+            });
         }
         if (activeFilter.equals("folders")) {
             Set<String> folders = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
