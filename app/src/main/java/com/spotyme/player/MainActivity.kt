@@ -373,6 +373,7 @@ private fun SpotymeHome(
 ) {
     var query by remember { mutableStateOf("") }
     var libraryView by remember { mutableStateOf("All") }
+    var sortMode by remember { mutableStateOf("recent") }
     var onlineMode by remember { mutableStateOf(false) }
     var showSongScreen by remember { mutableStateOf(false) }
     var showWelcome by remember { mutableStateOf(!welcomeCompleted) }
@@ -464,6 +465,21 @@ private fun SpotymeHome(
                     )
                 }
             }
+            if (!onlineMode && libraryView == "All") {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (arabic) "ترتيب:" else "Sort:", color = Muted, fontSize = 12.sp)
+                    FilterChip(selected = sortMode == "recent", onClick = { sortMode = "recent" },
+                        label = { Text(if (arabic) "الأحدث" else "Recently added") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF1B3423), selectedLabelColor = Neon))
+                    FilterChip(selected = sortMode == "title", onClick = { sortMode = "title" },
+                        label = { Text(if (arabic) "الاسم" else "Title") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF1B3423), selectedLabelColor = Neon))
+                    FilterChip(selected = sortMode == "artist", onClick = { sortMode = "artist" },
+                        label = { Text(if (arabic) "الفنان" else "Artist") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF1B3423), selectedLabelColor = Neon))
+                }
+            }
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (arabic) "مكتبتك الموسيقية" else "Your library", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -487,13 +503,18 @@ private fun SpotymeHome(
                         (it.title.contains(query, true) || it.artist.contains(query, true) ||
                         it.album.contains(query, true) || it.folder.contains(query, true))
                 }
+                val sortedMatching = when (sortMode) {
+                    "title" -> matching.sortedBy { it.title.lowercase() }
+                    "artist" -> matching.sortedBy { it.artist.lowercase() }
+                    else -> matching.sortedByDescending { it.dateAdded }
+                }
                 val groups: List<Pair<String, List<Track>>> = when (libraryView) {
                     "Recent" -> listOf((if (arabic) "أضيفت مؤخراً" else "Recently added") to matching.sortedByDescending { it.dateAdded })
                     "Favorites" -> listOf((if (arabic) "أغانيك المفضلة" else "Your favorites") to matching.filter { it.id in favorites })
                     "Artists" -> matching.groupBy { it.artist.ifBlank { "Unknown artist" } }.toSortedMap().toList()
                     "Albums" -> matching.groupBy { it.album.ifBlank { "Unknown album" } }.toSortedMap().toList()
                     "Folders" -> matching.groupBy { it.folder.ifBlank { "Music" } }.toSortedMap().toList()
-                    else -> listOf((if (arabic) "كل الأغاني" else "All songs") to matching)
+                    else -> listOf((if (arabic) "كل الأغاني" else "All songs") to sortedMatching)
                 }
                 if (matching.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
