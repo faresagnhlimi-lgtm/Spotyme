@@ -10,6 +10,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.text.Editable;
@@ -21,11 +23,15 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
@@ -78,6 +84,11 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(18), dp(18), dp(18), 0);
         setContentView(root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(dp(18), bars.top + dp(12), dp(18), bars.bottom);
+            return insets;
+        });
 
         LinearLayout brand = new LinearLayout(this);
         brand.setGravity(Gravity.CENTER_VERTICAL);
@@ -299,6 +310,12 @@ public final class MainActivity extends Activity {
             if (activeFilter.equals("artists") && filtered.stream().anyMatch(x -> x.artist.equals(t.artist))) continue;
             if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
             filtered.add(t);
+        }
+        if (activeFilter.equals("folder_songs")) {
+            TextView back = text("‹  All folders", 13, GREEN, true);
+            back.setPadding(dp(8), dp(12), dp(8), dp(12));
+            listContainer.addView(back);
+            back.setOnClickListener(v -> { activeFilter = "folders"; selectedFolder = ""; renderTracks(); });
         }
         if (activeFilter.equals("folders")) {
             Set<String> folders = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -596,10 +613,17 @@ public final class MainActivity extends Activity {
 
     private void updateMiniPlayer() {
         if (controller != null && controller.getCurrentMediaItem() != null) {
+            String playingId = controller.getCurrentMediaItem().mediaId;
+            currentTrack = null;
+            for (Track track : tracks) if (String.valueOf(track.id).equals(playingId)) { currentTrack = track; break; }
             MediaMetadata m = controller.getMediaMetadata();
             titleNow.setText(m.title == null ? "Now playing" : m.title.toString());
             artistNow.setText(m.artist == null ? "Spotyme" : m.artist.toString());
             playMini.setText(controller.isPlaying() ? "Ⅱ" : "▶");
+        } else if (playMini != null) {
+            titleNow.setText("Choose something to play");
+            artistNow.setText("Your local music library");
+            playMini.setText("▶");
         }
     }
 
@@ -692,10 +716,45 @@ public final class MainActivity extends Activity {
         previous.setOnClickListener(v -> { if (controller.hasPreviousMediaItem()) controller.seekToPreviousMediaItem(); updateMiniPlayer(); });
         next.setOnClickListener(v -> { if (controller.hasNextMediaItem()) controller.seekToNextMediaItem(); updateMiniPlayer(); });
         playPause.setOnClickListener(v -> { togglePlayback(); playPause.setText(controller.isPlaying() ? "Ⅱ" : "▶"); });
+        SeekBar seekBar = new SeekBar(this);
+        seekBar.setMax(1000);
+        panel.addView(seekBar, new LinearLayout.LayoutParams(-1, dp(34)));
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView elapsed = text("0:00", 11, MUTED, false);
+        TextView total = text("0:00", 11, MUTED, false);
+        timeRow.addView(elapsed, new LinearLayout.LayoutParams(0, -2, 1));
+        timeRow.addView(total);
+        panel.addView(timeRow);
+        Handler progressHandler = new Handler(Looper.getMainLooper());
+        boolean[] userSeeking = {false};
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onStartTrackingTouch(SeekBar bar) { userSeeking[0] = true; }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                long duration = controller.getDuration();
+                if (duration > 0 && duration != C.TIME_UNSET) controller.seekTo(duration * bar.getProgress() / 1000L);
+                userSeeking[0] = false;
+            }
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {}
+        });
+        Runnable progressUpdate = new Runnable() {
+            @Override public void run() {
+                if (!dialog.isShowing() || controller == null) return;
+                long duration = controller.getDuration();
+                long position = controller.getCurrentPosition();
+                if (duration > 0 && duration != C.TIME_UNSET) {
+                    if (!userSeeking[0]) seekBar.setProgress((int) Math.min(1000, position * 1000L / duration));
+                    elapsed.setText(format(position));
+                    total.setText(format(duration));
+                }
+                progressHandler.postDelayed(this, 500);
+            }
+        };
+        dialog.setOnDismissListener(d -> progressHandler.removeCallbacksAndMessages(null));
         dialog.setContentView(panel);
-        dialog.getWindow();
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
+        progressHandler.post(progressUpdate);
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
