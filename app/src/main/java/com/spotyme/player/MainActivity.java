@@ -27,6 +27,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
@@ -37,6 +38,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 public final class MainActivity extends Activity {
@@ -53,12 +56,14 @@ public final class MainActivity extends Activity {
     private TextView titleNow, artistNow, playMini;
     private EditText search;
     private String activeFilter = "all";
+    private final Set<String> likedIds = new HashSet<>();
     private Track currentTrack;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        loadFavorites();
         buildInterface();
         connectPlayback();
         requestLibraryPermission();
@@ -107,6 +112,7 @@ public final class MainActivity extends Activity {
         addFilter(filters, "Songs", "songs");
         addFilter(filters, "Artists", "artists");
         addFilter(filters, "Albums", "albums");
+        addFilter(filters, "Liked", "liked");
         root.addView(filters);
 
         ScrollView scroll = new ScrollView(this);
@@ -166,6 +172,9 @@ public final class MainActivity extends Activity {
         controllerFuture.addListener(() -> {
             try {
                 controller = controllerFuture.get();
+                controller.addListener(new Player.Listener() {
+                    @Override public void onEvents(Player player, Player.Events events) { updateMiniPlayer(); }
+                });
                 updateMiniPlayer();
             } catch (ExecutionException | InterruptedException e) {
                 Toast.makeText(this, "Player service could not start", Toast.LENGTH_LONG).show();
@@ -223,6 +232,7 @@ public final class MainActivity extends Activity {
         for (Track t : tracks) {
             boolean matches = (t.title + " " + t.artist + " " + t.album).toLowerCase(Locale.ROOT).contains(query);
             if (!matches) continue;
+            if (activeFilter.equals("liked") && !likedIds.contains(String.valueOf(t.id))) continue;
             if (activeFilter.equals("artists") && filtered.stream().anyMatch(x -> x.artist.equals(t.artist))) continue;
             if (activeFilter.equals("albums") && filtered.stream().anyMatch(x -> x.album.equals(t.album))) continue;
             filtered.add(t);
@@ -260,7 +270,9 @@ public final class MainActivity extends Activity {
         meta.addView(name);
         meta.addView(sub);
         row.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView more = text("•••", 18, MUTED, true);
+        TextView more = text(likedIds.contains(String.valueOf(track.id)) ? "♥" : "♡", 22, likedIds.contains(String.valueOf(track.id)) ? GREEN : MUTED, true);
+        more.setPadding(dp(10), dp(8), dp(8), dp(8));
+        more.setOnClickListener(v -> toggleFavorite(track));
         row.addView(more);
         listContainer.addView(row, new LinearLayout.LayoutParams(-1, dp(68)));
         View divider = new View(this);
@@ -278,6 +290,22 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void toggleFavorite(Track track) {
+        String id = String.valueOf(track.id);
+        if (likedIds.contains(id)) likedIds.remove(id); else likedIds.add(id);
+        getSharedPreferences("spotyme_library", MODE_PRIVATE).edit()
+                .putStringSet("liked_ids", new HashSet<>(likedIds)).apply();
+        renderTracks();
+        Toast.makeText(this, likedIds.contains(id) ? "Added to Liked Songs" : "Removed from Liked Songs", Toast.LENGTH_SHORT).show();
+    }
+
+    private void loadFavorites() {
+        Set<String> saved = getSharedPreferences("spotyme_library", MODE_PRIVATE)
+                .getStringSet("liked_ids", Collections.emptySet());
+        likedIds.clear();
+        if (saved != null) likedIds.addAll(saved);
+    }
+
     private void playTrack(Track track) {
         if (controller == null) {
             Toast.makeText(this, "Player is starting. Try again in a moment.", Toast.LENGTH_SHORT).show();
@@ -288,7 +316,17 @@ public final class MainActivity extends Activity {
                 .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build();
         MediaItem item = new MediaItem.Builder().setUri(track.uri).setMediaId(String.valueOf(track.id))
                 .setMediaMetadata(metadata).build();
-        controller.setMediaItem(item);
+        ArrayList<MediaItem> queue = new ArrayList<>();
+        int start = tracks.indexOf(track);
+        if (start < 0) start = 0;
+        for (int i = start; i < tracks.size(); i++) {
+            Track queued = tracks.get(i);
+            MediaMetadata queuedMetadata = new MediaMetadata.Builder().setTitle(queued.title)
+                    .setArtist(queued.artist).setAlbumTitle(queued.album).build();
+            queue.add(new MediaItem.Builder().setUri(queued.uri).setMediaId(String.valueOf(queued.id))
+                    .setMediaMetadata(queuedMetadata).build());
+        }
+        controller.setMediaItems(queue, 0, 0);
         controller.prepare();
         controller.play();
         updateMiniPlayer();
@@ -328,13 +366,20 @@ public final class MainActivity extends Activity {
         panel.addView(title);
         TextView artist = text(controller.getMediaMetadata().artist == null ? "" : controller.getMediaMetadata().artist.toString(), 14, MUTED, false);
         panel.addView(artist);
-        TextView controls = text("  ⏮       " + (controller.isPlaying() ? "Ⅱ" : "▶") + "       ⏭  ", 28, GREEN, true);
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(24), 0, dp(10));
+        TextView previous = text("⏮", 25, Color.WHITE, true);
+        TextView playPause = text(controller.isPlaying() ? "Ⅱ" : "▶", 32, GREEN, true);
+        TextView next = text("⏭", 25, Color.WHITE, true);
+        previous.setPadding(dp(20), dp(8), dp(20), dp(8));
+        playPause.setPadding(dp(20), dp(8), dp(20), dp(8));
+        next.setPadding(dp(20), dp(8), dp(20), dp(8));
+        controls.addView(previous); controls.addView(playPause); controls.addView(next);
         panel.addView(controls);
-        controls.setOnClickListener(v -> {
-            togglePlayback();
-            controls.setText("  ⏮       " + (controller.isPlaying() ? "Ⅱ" : "▶") + "       ⏭  ");
-        });
+        previous.setOnClickListener(v -> { if (controller.hasPreviousMediaItem()) controller.seekToPreviousMediaItem(); updateMiniPlayer(); });
+        next.setOnClickListener(v -> { if (controller.hasNextMediaItem()) controller.seekToNextMediaItem(); updateMiniPlayer(); });
+        playPause.setOnClickListener(v -> { togglePlayback(); playPause.setText(controller.isPlaying() ? "Ⅱ" : "▶"); });
         dialog.setContentView(panel);
         dialog.getWindow();
         dialog.show();
