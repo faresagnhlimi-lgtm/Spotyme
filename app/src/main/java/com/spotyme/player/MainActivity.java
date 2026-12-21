@@ -22,6 +22,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -59,7 +60,8 @@ public final class MainActivity extends Activity {
     private final ArrayList<Track> visible = new ArrayList<>();
     private MediaController controller;
     private ListenableFuture<MediaController> controllerFuture;
-    private LinearLayout root, listContainer, miniPlayer;
+    private LinearLayout root, listContainer, miniPlayer, contentArea;
+    private String currentPage = "home";
     private TextView titleNow, artistNow, playMini;
     private EditText search;
     private String activeFilter = "all";
@@ -84,94 +86,217 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         root.setLayoutDirection(isArabic() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setPadding(dp(18), dp(18), dp(18), 0);
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            view.setPadding(dp(18), bars.top + dp(12), dp(18), bars.bottom);
+            view.setPadding(0, bars.top, 0, bars.bottom);
             return insets;
         });
 
-        LinearLayout brand = new LinearLayout(this);
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = text("spotyme", 27, Color.WHITE, true);
-        TextView dot = text("●", 13, GREEN, true);
-        brand.addView(logo);
-        brand.addView(dot);
-        TextView profile = text("  YOUR SOUND. YOUR SPACE.", 10, MUTED, true);
-        brand.addView(profile);
-        root.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
+        contentArea = new LinearLayout(this);
+        contentArea.setOrientation(LinearLayout.VERTICAL);
+        contentArea.setPadding(dp(18), dp(10), dp(18), 0);
+        root.addView(contentArea, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView greeting = text(local("Good music,\nall day.", "موسيقى جميلة،\nطوال اليوم."), 30, Color.WHITE, true);
-        greeting.setPadding(0, dp(22), 0, dp(16));
-        root.addView(greeting);
+        miniPlayer = new LinearLayout(this);
+        miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
+        miniPlayer.setPadding(dp(12), dp(8), dp(12), dp(8));
+        miniPlayer.setBackground(round(Color.rgb(36, 48, 41), 12));
+        miniPlayer.setOnClickListener(v -> openNowPlaying());
+        ImageView miniArt = new ImageView(this);
+        miniArt.setImageResource(android.R.drawable.ic_media_play);
+        miniArt.setColorFilter(GREEN);
+        miniArt.setBackground(round(PANEL, 8));
+        miniPlayer.addView(miniArt, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(11), 0, dp(8), 0);
+        titleNow = text(local("Choose something to play", "اختر شيئاً لتشغيله"), 13, Color.WHITE, true);
+        artistNow = text(local("Your music", "موسيقاك"), 11, MUTED, false);
+        info.addView(titleNow);
+        info.addView(artistNow);
+        miniPlayer.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        playMini = text("▶", 22, Color.WHITE, true);
+        playMini.setPadding(dp(12), dp(5), dp(5), dp(5));
+        playMini.setOnClickListener(v -> togglePlayback());
+        miniPlayer.addView(playMini);
+        LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, dp(62));
+        miniParams.setMargins(dp(10), dp(7), dp(10), dp(7));
+        root.addView(miniPlayer, miniParams);
 
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        bottom.setBackgroundColor(Color.rgb(8, 10, 9));
+        bottom.addView(navItem("⌂", local("Home", "الرئيسية"), "home"), new LinearLayout.LayoutParams(0, dp(62), 1));
+        bottom.addView(navItem("⌕", local("Search", "بحث"), "search"), new LinearLayout.LayoutParams(0, dp(62), 1));
+        bottom.addView(navItem("▤", local("Your Library", "مكتبتك"), "library"), new LinearLayout.LayoutParams(0, dp(62), 1));
+        root.addView(bottom);
+        showPage("home");
+    }
+
+    private View navItem(String symbol, String label, String page) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        TextView icon = text(symbol, 23, currentPage.equals(page) ? Color.WHITE : MUTED, true);
+        TextView caption = text(label, 10, currentPage.equals(page) ? Color.WHITE : MUTED, true);
+        item.addView(icon);
+        item.addView(caption);
+        item.setOnClickListener(v -> showPage(page));
+        return item;
+    }
+
+    private void showPage(String page) {
+        currentPage = page;
+        contentArea.removeAllViews();
+        listContainer = null;
+        search = null;
+        if ("home".equals(page)) buildHomePage();
+        else if ("search".equals(page)) buildSearchPage();
+        else buildLibraryPage();
+        // Refresh selected state in the persistent navigation bar.
+        View bottom = root.getChildAt(root.getChildCount() - 1);
+        if (bottom instanceof LinearLayout) {
+            LinearLayout nav = (LinearLayout) bottom;
+            String[] pages = {"home", "search", "library"};
+            String[] symbols = {"⌂", "⌕", "▤"};
+            String[] labels = {local("Home", "الرئيسية"), local("Search", "بحث"), local("Your Library", "مكتبتك")};
+            nav.removeAllViews();
+            for (int i = 0; i < pages.length; i++)
+                nav.addView(navItem(symbols[i], labels[i], pages[i]), new LinearLayout.LayoutParams(0, dp(62), 1));
+        }
+    }
+
+    private void buildHomePage() {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo = text("spotyme", 26, Color.WHITE, true);
+        TextView dot = text(" ●", 12, GREEN, true);
+        header.addView(logo); header.addView(dot);
+        View spacer = new View(this);
+        header.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView avatar = text("◉", 22, Color.WHITE, true);
+        header.addView(avatar);
+        contentArea.addView(header, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(body);
+        TextView greeting = text(local("Good evening", "مساء الموسيقى"), 25, Color.WHITE, true);
+        greeting.setPadding(0, dp(20), 0, dp(14));
+        body.addView(greeting);
+
+        LinearLayout quickGrid = new LinearLayout(this);
+        quickGrid.setOrientation(LinearLayout.VERTICAL);
+        ArrayList<Track> quick = new ArrayList<>(tracks);
+        for (int i = 0; i < Math.min(4, quick.size()); i += 2) {
+            LinearLayout line = new LinearLayout(this);
+            for (int j = i; j < Math.min(i + 2, quick.size()); j++) {
+                Track t = quick.get(j);
+                TextView tile = text("♫   " + t.title, 12, Color.WHITE, true);
+                tile.setMaxLines(2);
+                tile.setGravity(Gravity.CENTER_VERTICAL);
+                tile.setPadding(dp(10), dp(8), dp(8), dp(8));
+                tile.setBackground(round(Color.rgb(39, 47, 42), 7));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(58), 1);
+                p.setMargins(0, 0, dp(6), dp(6));
+                line.addView(tile, p);
+                tile.setOnClickListener(v -> playTrack(t));
+            }
+            quickGrid.addView(line);
+        }
+        body.addView(quickGrid);
+
+        TextView made = text(local("Made for your music", "مختارة من مكتبتك"), 20, Color.WHITE, true);
+        made.setPadding(0, dp(22), 0, dp(12));
+        body.addView(made);
+        TextView subtitle = text(local("Pick up where you left off", "واصل الاستماع من حيث توقفت"), 12, MUTED, false);
+        body.addView(subtitle);
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        body.addView(listContainer);
+        for (int i = 0; i < Math.min(8, tracks.size()); i++) addTrackRow(tracks.get(i), i + 1);
+
+        TextView online = text(local("Discover music online  →", "اكتشف الموسيقى عبر الإنترنت  ←"), 14, GREEN, true);
+        online.setPadding(0, dp(20), 0, dp(24));
+        body.addView(online);
+        online.setOnClickListener(v -> openOnlineSearch());
+        contentArea.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void buildSearchPage() {
+        TextView heading = text(local("Search", "بحث"), 27, Color.WHITE, true);
+        heading.setPadding(0, dp(12), 0, dp(16));
+        contentArea.addView(heading);
         search = new EditText(this);
         search.setSingleLine(true);
         search.setTextColor(Color.WHITE);
         search.setHintTextColor(MUTED);
-        search.setHint(local("Search songs, artists, albums", "ابحث عن الأغاني والفنانين والألبومات"));
-        search.setGravity(isArabic() ? Gravity.RIGHT | Gravity.CENTER_VERTICAL : Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        search.setHint(local("What do you want to play?", "ماذا تريد أن تستمع إليه؟"));
         search.setTextSize(14);
         search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackground(round(PANEL, 18));
-        root.addView(search, new LinearLayout.LayoutParams(-1, dp(50)));
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
-            @Override public void onTextChanged(CharSequence s, int st, int before, int count) { renderTracks(); }
-            @Override public void afterTextChanged(Editable e) {}
-        });
-
-        LinearLayout filters = new LinearLayout(this);
-        filters.setOrientation(LinearLayout.HORIZONTAL);
-        filters.setPadding(0, dp(15), 0, dp(12));
-        addFilter(filters, local("All", "الكل"), "all");
-        addFilter(filters, local("Songs", "الأغاني"), "songs");
-        addFilter(filters, local("Artists", "الفنانون"), "artists");
-        addFilter(filters, local("Albums", "الألبومات"), "albums");
-        addFilter(filters, local("Liked", "المفضلة"), "liked");
-        addFilter(filters, local("Folders", "المجلدات"), "folders");
-        root.addView(filters);
-
-        TextView discover = text(local("✦  Discover music online  ·  30-second previews", "✦  اكتشف الموسيقى عبر الإنترنت  ·  معاينات قصيرة"), 12, GREEN, true);
-        discover.setGravity(Gravity.CENTER_VERTICAL);
-        discover.setPadding(dp(14), 0, dp(14), 0);
-        discover.setBackground(round(Color.rgb(20, 38, 28), 14));
-        root.addView(discover, new LinearLayout.LayoutParams(-1, dp(42)));
-        discover.setOnClickListener(v -> openOnlineSearch());
-
-        TextView playlistsButton = text(local("☷  Your playlists", "☷  قوائم التشغيل"), 12, Color.WHITE, true);
-        playlistsButton.setGravity(Gravity.CENTER_VERTICAL);
-        playlistsButton.setPadding(dp(14), 0, dp(14), 0);
-        root.addView(playlistsButton, new LinearLayout.LayoutParams(-1, dp(40)));
-        playlistsButton.setOnClickListener(v -> openPlaylists(null));
-
+        search.setBackground(round(Color.WHITE, 9));
+        search.setHintTextColor(Color.rgb(90, 90, 90));
+        search.setTextColor(Color.BLACK);
+        contentArea.addView(search, new LinearLayout.LayoutParams(-1, dp(50)));
+        TextView online = text(local("Browse music online  ·  previews", "تصفح الموسيقى عبر الإنترنت  ·  معاينات"), 13, Color.WHITE, true);
+        online.setGravity(Gravity.CENTER_VERTICAL);
+        online.setPadding(dp(14), 0, dp(14), 0);
+        online.setBackground(round(Color.rgb(33, 88, 54), 10));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, dp(44));
+        op.setMargins(0, dp(14), 0, dp(8));
+        contentArea.addView(online, op);
+        online.setOnClickListener(v -> openOnlineSearch());
+        TextView localTitle = text(local("Your music", "موسيقاك"), 18, Color.WHITE, true);
+        localTitle.setPadding(0, dp(14), 0, dp(8));
+        contentArea.addView(localTitle);
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(listContainer);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        contentArea.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int st, int before, int count) { renderTracks(); }
+            @Override public void afterTextChanged(Editable e) {}
+        });
+        activeFilter = "all";
+        renderTracks();
+    }
 
-        miniPlayer = new LinearLayout(this);
-        miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
-        miniPlayer.setPadding(dp(12), dp(9), dp(12), dp(9));
-        miniPlayer.setBackground(round(Color.rgb(30, 39, 33), 16));
-        miniPlayer.setOnClickListener(v -> openNowPlaying());
-        LinearLayout info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        titleNow = text(local("Choose something to play", "اختر شيئاً لتشغيله"), 13, Color.WHITE, true);
-        artistNow = text(local("Your local music library", "مكتبتك الموسيقية"), 11, MUTED, false);
-        info.addView(titleNow);
-        info.addView(artistNow);
-        miniPlayer.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-        playMini = text("▶", 24, GREEN, true);
-        playMini.setPadding(dp(14), dp(6), dp(6), dp(6));
-        playMini.setOnClickListener(v -> togglePlayback());
-        miniPlayer.addView(playMini);
-        LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, dp(66));
-        miniParams.setMargins(0, dp(10), 0, dp(10));
-        root.addView(miniPlayer, miniParams);
+    private void buildLibraryPage() {
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text(local("Your Library", "مكتبتك"), 26, Color.WHITE, true);
+        heading.addView(title, new LinearLayout.LayoutParams(0, dp(52), 1));
+        TextView add = text("+", 27, Color.WHITE, true);
+        heading.addView(add);
+        add.setOnClickListener(v -> openPlaylists(null));
+        contentArea.addView(heading);
+        HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
+        chipsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setPadding(0, dp(5), 0, dp(12));
+        addFilter(chips, local("Playlists", "قوائم التشغيل"), "all");
+        addFilter(chips, local("Artists", "الفنانون"), "artists");
+        addFilter(chips, local("Albums", "الألبومات"), "albums");
+        addFilter(chips, local("Liked", "المفضلة"), "liked");
+        addFilter(chips, local("Folders", "المجلدات"), "folders");
+        chipsScroll.addView(chips);
+        contentArea.addView(chipsScroll);
+        TextView playlist = text(local("Your playlists  →", "قوائم التشغيل  ←"), 13, GREEN, true);
+        playlist.setPadding(0, 0, 0, dp(8));
+        contentArea.addView(playlist);
+        playlist.setOnClickListener(v -> openPlaylists(null));
+        ScrollView scroll = new ScrollView(this);
+        listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(listContainer);
+        contentArea.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if ("all".equals(activeFilter)) activeFilter = "songs";
+        renderTracks();
     }
 
     private void addFilter(LinearLayout row, String label, String value) {
